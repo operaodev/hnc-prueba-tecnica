@@ -1,0 +1,94 @@
+# HNCApp
+
+Aplicación interna de gestión de usuarios para personal de la empresa. No tiene registro
+público: los usuarios los crea un administrador.
+
+## Stack
+
+- .NET 10.
+- Blazor Server.
+- ASP.NET Core Identity.
+- PostgreSQL 17 + EF Core 10.
+- xUnit.
+
+## Alcance actual
+
+El único dominio modelado es **Usuarios/Roles**. No se modelan áreas, departamentos ni
+sucursales; la empresa es pequeña y el alcance se limita a roles por usuario.
+
+Roles del sistema:
+
+- Administrador
+- Supervisor
+- Empleado
+
+Solo el rol Administrador puede listar, crear y desactivar usuarios.
+
+## Inicio rápido
+
+1. Levantar PostgreSQL:
+
+   ```powershell
+   docker compose up -d --wait
+   ```
+
+2. Compilar y probar:
+
+   ```powershell
+   dotnet build HNCApp.slnx
+   dotnet test HNCApp.slnx
+   ```
+
+3. Ejecutar la aplicación:
+
+   ```powershell
+   dotnet run --project src/HNCApp.Web
+   ```
+
+4. Abrir `http://localhost:5121` o `https://localhost:7213`. Si usás HTTPS por primera vez:
+
+   ```powershell
+   dotnet dev-certs https --trust
+   ```
+
+En Development, la aplicación aplica las migraciones y ejecuta el seed automáticamente.
+
+## Credenciales de desarrollo
+
+| Email | Rol | Password |
+| --- | --- | --- |
+| `admin@hnc.local` | Administrador | `Admin123!` |
+| `supervisor@hnc.local` | Supervisor | `Ventas123!` |
+| `empleado@hnc.local` | Empleado | `Ventas123!` |
+| `empleado2@hnc.local` | Empleado | `Ventas123!` |
+
+## Estructura
+
+- `src/HNCApp.Domain`: roles y reglas puras.
+- `src/HNCApp.Application`: casos de uso y contratos.
+- `src/HNCApp.Infrastructure`: Identity, EF Core, PostgreSQL y seed.
+- `src/HNCApp.Web`: login Blazor, autorización y páginas.
+- `test/HNCApp.Domain.Tests`: pruebas de reglas de dominio.
+- `test/HNCApp.Application.Tests`: pruebas de casos de uso.
+
+Cada capa tiene su propio `README.md` con detalle.
+
+## Base de datos
+
+La connection string de desarrollo está en
+`src/HNCApp.Web/appsettings.Development.json`. Si el puerto `5432` está ocupado, cambiá el mapeo
+en `docker-compose.yml` y la cadena de conexión.
+
+Para reiniciar la base y volver al seed:
+
+```powershell
+docker compose down -v
+docker compose up -d --wait
+```
+
+## Migraciones
+
+```powershell
+dotnet ef migrations add InitialCreate -p src/HNCApp.Infrastructure -s src/HNCApp.Web -o Persistence/Migrations
+dotnet ef database update -p src/HNCApp.Infrastructure -s src/HNCApp.Web
+```

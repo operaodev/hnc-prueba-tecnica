@@ -1,32 +1,68 @@
 # AGENTS.md
 
-.NET 10 / Blazor Server scaffold laid out as a layered (Clean Architecture) solution. Most files are still template stubs (`Class1.cs`), so keep new code in the layer where it belongs.
+.NET 10 / Blazor Server internal app with ASP.NET Core Identity, PostgreSQL and a layered
+(Clean Architecture) solution. The user domain is implemented; `Counter`/`Weather` remain
+template pages.
 
 ## Layout
 
-- `src/HNCApp.Domain` — no project references; entities/value types only.
-- `src/HNCApp.Application` — references Domain; use cases/interfaces.
-- `src/HNCApp.Infrastructure` — references Application + Domain; service implementations.
+- `src/HNCApp.Domain` — no project references; roles and business rules only. No area/department model.
+- `src/HNCApp.Application` — references Domain; use cases and persistence contracts.
+- `src/HNCApp.Infrastructure` — references Application + Domain; Identity, EF Core, PostgreSQL, seed.
 - `src/HNCApp.Web` — Blazor Server host, references Application + Infrastructure.
+- `test/HNCApp.Domain.Tests` — xUnit tests for domain rules.
+- `test/HNCApp.Application.Tests` — xUnit tests for application use cases.
 - Dependency direction is one-way: Web → Infrastructure → Application → Domain. Never reference Web or Infrastructure from Domain/Application.
-- `test/` is empty; there is no test project yet. Don't claim tests exist or run test commands until one is added.
+
+## Product rules
+
+- Only the `Administrador` role can list, create and deactivate users.
+- Roles are system roles: `Administrador`, `Supervisor`, `Empleado` (basic read-only).
+- Each user has exactly one role.
+- An administrator can reset another user's password without the current password.
+- The owner must provide the current password to change their own password.
+- Password changes rotate the Identity security stamp and invalidate the target user's sessions.
+- Deactivation sets `IsActive = false` and rotates the Identity security stamp; users are never hard-deleted.
+- **Do not add Area/department/branch modeling unless the user explicitly asks.** The small-company scope is roles only.
 
 ## Commands
 
 ```powershell
+docker compose up -d --wait
 dotnet build HNCApp.slnx
+dotnet test HNCApp.slnx
 dotnet run --project src/HNCApp.Web
-dotnet build src/HNCApp.Web/HNCApp.Web.csproj
 ```
 
-- The solution file is `HNCApp.slnx` (not `.sln`); `dotnet build` at the repo root uses it.
-- Requires the .NET 10 SDK (verified with 10.0.403). All projects target `net10.0` with nullable + implicit usings enabled.
-- Dev URLs come from `src/HNCApp.Web/Properties/launchSettings.json`: http `localhost:5121`, https `localhost:7213` (Development env).
+- The solution file is `HNCApp.slnx` (not `.sln`).
+- Requires the .NET 10 SDK (verified with 10.0.403) and Docker for PostgreSQL 17.
+- Dev URLs: http `localhost:5121`, https `localhost:7213` (Development).
+- Development startup runs EF migrations and the seed (`Seed:Enabled = true`).
+- Reset local DB: `docker compose down -v` then `docker compose up -d --wait`.
 
-## Blazor conventions
+## Migrations
 
-- Interactive rendering is opt-in per page with `@rendermode InteractiveServer` (see `Components/Pages/Counter.razor`); nothing is globally interactive.
-- Host wiring lives in `src/HNCApp.Web/Program.cs`: `AddInteractiveServerComponents`, `MapStaticAssets`, `MapRazorComponents<App>().AddInteractiveServerRenderMode()`, `UseAntiforgery`.
-- Pages go in `Components/Pages`, shared UI in `Components/Layout`; `_Imports.razor` holds shared `@using`s.
-- Static assets use the `Assets[...]` helper in `App.razor`; add CSS there, not with raw paths.
-- Bootstrap and Blazor framework files are vendored under `wwwroot/lib` / loaded via `_framework`; don't hand-edit vendored files.
+```powershell
+dotnet ef migrations add <Name> -p src/HNCApp.Infrastructure -s src/HNCApp.Web -o Persistence/Migrations
+dotnet ef database update -p src/HNCApp.Infrastructure -s src/HNCApp.Web
+```
+
+## Blazor/auth conventions
+
+- Login is **static SSR** (no `@rendermode`) so `SignInManager` can write the cookie. Don't make `Login.razor` interactive without redesigning the flow.
+- Admin user management is interactive server (`@rendermode InteractiveServer`).
+- Authorization is enforced twice: page policy (`AdministratorOnly`) and `UserManagementService` via `UserAccessPolicy`.
+- Cookie sessions are persistent (30 days sliding). `SecurityStampValidatorOptions.ValidationInterval` and `RevalidatingAuthenticationStateProvider` revalidate every 30 seconds; deactivation invalidates open sessions.
+- Data Protection keys live in `App_Data/keys` (gitignored) so sessions survive restarts.
+- Static assets use the `Assets[...]` helper in `App.razor`; don't hand-edit vendored Bootstrap/Blazor files.
+
+## Dev seed
+
+| Email | Role | Password |
+|---|---|---|
+| `admin@hnc.local` | Administrador | `Admin123!` |
+| `supervisor@hnc.local` | Supervisor | `Ventas123!` |
+| `empleado@hnc.local` | Empleado | `Ventas123!` |
+| `empleado2@hnc.local` | Empleado | `Ventas123!` |
+
+Seed is idempotent and does not reactivate deactivated users.
