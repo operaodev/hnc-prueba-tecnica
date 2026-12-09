@@ -5,4 +5,8 @@
     <Project Path="src/HNCApp.Infrastructure/HNCApp.Infrastructure.csproj" />
     <Project Path="src/HNCApp.Web/HNCApp.Web.csproj" />
   </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/HNCApp.Application.Tests/HNCApp.Application.Tests.csproj" />
+    <Project Path="test/HNCApp.Domain.Tests/HNCApp.Domain.Tests.csproj" />
+  </Folder>
 </Solution>

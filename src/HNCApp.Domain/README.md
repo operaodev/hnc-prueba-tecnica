@@ -43,7 +43,8 @@ es la de gestión de usuarios.
 - Un usuario desactivado no puede volver a iniciar sesión.
 - Los usuarios no se eliminan físicamente: se desactivan para conservar el historial.
 
-La regla de autorización se aplica en `UserManagementService` y se prueba en `test/HNCApp.Tests`.
+La regla de autorización se aplica en `UserManagementService` y se prueba en
+`test/HNCApp.Domain.Tests`.
 
 ## Decisiones de diseño
 
