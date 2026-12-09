@@ -70,6 +70,7 @@ En Development, la aplicación aplica las migraciones y ejecuta el seed automát
 - `src/HNCApp.Web`: login Blazor, autorización y páginas.
 - `test/HNCApp.Domain.Tests`: pruebas de reglas de dominio.
 - `test/HNCApp.Application.Tests`: pruebas de casos de uso.
+- `test/HNCApp.Infrastructure.Tests`: pruebas de persistencia con EF InMemory.
 
 Cada capa tiene su propio `README.md` con detalle.
 

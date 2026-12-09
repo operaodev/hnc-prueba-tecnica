@@ -12,6 +12,7 @@ template pages.
 - `src/HNCApp.Web` — Blazor Server host, references Application + Infrastructure.
 - `test/HNCApp.Domain.Tests` — xUnit tests for domain rules.
 - `test/HNCApp.Application.Tests` — xUnit tests for application use cases.
+- `test/HNCApp.Infrastructure.Tests` — xUnit tests for Identity/EF persistence.
 - Dependency direction is one-way: Web → Infrastructure → Application → Domain. Never reference Web or Infrastructure from Domain/Application.
 
 ## Product rules
