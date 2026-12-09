@@ -13,6 +13,7 @@ pages were removed.
 - `test/HNCApp.Domain.Tests` — xUnit tests for domain rules.
 - `test/HNCApp.Application.Tests` — xUnit tests for application use cases.
 - `test/HNCApp.Infrastructure.Tests` — xUnit tests for Identity/EF persistence.
+- `test/HNCApp.Web.Tests` — bUnit component tests and Playwright E2E flows.
 - Dependency direction is one-way: Web → Infrastructure → Application → Domain. Never reference Web or Infrastructure from Domain/Application.
 
 ## Product rules
@@ -37,6 +38,7 @@ dotnet watch run --project src/HNCApp.Web
 ```
 
 - Use `dotnet watch run` for hot reload; `dotnet run` does not enable it.
+- `dotnet test HNCApp.slnx` includes Playwright E2E in `HNCApp.Web.Tests`; it needs PostgreSQL and Edge. The fixture starts the app if needed.
 
 - The solution file is `HNCApp.slnx` (not `.sln`).
 - Requires the .NET 10 SDK (verified with 10.0.403) and Docker for PostgreSQL 17.

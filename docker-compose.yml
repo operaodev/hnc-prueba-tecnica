@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: hncapp-postgres
+    environment:
+      POSTGRES_DB: hncapp
+      POSTGRES_USER: hncapp
+      POSTGRES_PASSWORD: hncapp_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - hncapp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hncapp -d hncapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  hncapp_pgdata:
