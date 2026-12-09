@@ -1,15 +1,39 @@
+:root {
+    --hnc-navy: #0b1f3a;
+    --hnc-navy-soft: #122b52;
+    --hnc-primary: #2563eb;
+    --hnc-primary-dark: #1d4ed8;
+    --hnc-accent: #7c3aed;
+    --hnc-bg: #f4f6fb;
+    --hnc-text: #172033;
+    --hnc-muted: #667085;
+    --hnc-border: #e4e8f0;
+    --hnc-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+body {
+    background: var(--hnc-bg);
+    color: var(--hnc-text);
 }
 
 a, .btn-link {
-    color: #006bb7;
+    color: var(--hnc-primary);
 }
 
 .btn-primary {
     color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    background: linear-gradient(135deg, var(--hnc-primary), var(--hnc-accent));
+    border-color: transparent;
+}
+
+.btn-primary:hover, .btn-primary:focus {
+    color: #fff;
+    background: linear-gradient(135deg, var(--hnc-primary-dark), #6d28d9);
+    border-color: transparent;
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
@@ -18,6 +42,7 @@ a, .btn-link {
 
 .content {
     padding-top: 1.1rem;
+    padding-bottom: 3rem;
 }
 
 h1:focus {
@@ -69,4 +94,163 @@ h1:focus {
 
 .password-toggle.is-visible .password-icon-hide {
     display: inline;
+}
+
+.page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+    font-size: clamp(1.75rem, 3vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.25rem;
+}
+
+.eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--hnc-primary);
+    margin-bottom: 0.35rem;
+}
+
+.app-card {
+    border: 1px solid var(--hnc-border);
+    border-radius: 1rem;
+    box-shadow: var(--hnc-shadow);
+    background: #fff;
+}
+
+.app-card .card-header {
+    border-bottom: 1px solid var(--hnc-border);
+    background: transparent;
+    padding: 1rem 1.25rem;
+}
+
+.section-title {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.form-control, .form-select {
+    border-radius: 0.6rem;
+    border-color: var(--hnc-border);
+    padding: 0.65rem 0.8rem;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: rgba(37, 99, 235, 0.5);
+    box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.12);
+}
+
+.btn {
+    border-radius: 0.6rem;
+}
+
+.alert {
+    border-radius: 0.75rem;
+}
+
+.table {
+    --bs-table-bg: transparent;
+    margin-bottom: 0;
+}
+
+.table thead th {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--hnc-muted);
+    border-bottom-color: var(--hnc-border);
+    font-weight: 700;
+}
+
+.table tbody td {
+    padding-top: 0.95rem;
+    padding-bottom: 0.95rem;
+}
+
+.table-hover > tbody > tr:hover > * {
+    --bs-table-bg-state: rgba(37, 99, 235, 0.035);
+}
+
+.table-actions {
+    white-space: nowrap;
+}
+
+.brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+}
+
+.brand-mark-lg {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 1rem;
+    font-size: 1.35rem;
+}
+
+.user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--hnc-primary), var(--hnc-accent));
+    color: #fff;
+    font-weight: 700;
+    flex: 0 0 auto;
+}
+
+.user-avatar-sm {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.72rem;
+}
+
+.user-avatar-md {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 0.85rem;
+}
+
+.user-avatar-lg {
+    width: 3.5rem;
+    height: 3.5rem;
+    font-size: 1.1rem;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #22c55e;
+    margin-right: 0.4rem;
+}
+
+.empty-icon {
+    width: 4rem;
+    height: 4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1.25rem;
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--hnc-primary);
+    font-size: 1.75rem;
+    margin-bottom: 1rem;
 }

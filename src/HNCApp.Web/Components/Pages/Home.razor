@@ -4,23 +4,47 @@
 
 <PageTitle>Inicio</PageTitle>
 
-<h1>Inicio</h1>
-
 @if (_user is null)
 {
     <p><em>Cargando...</em></p>
 }
 else
 {
-    <p class="lead">Hola, @_user.FullName.</p>
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Panel interno</p>
+            <h1>Hola, @_user.FullName</h1>
+            <p class="text-muted mb-0">Este es tu espacio de trabajo.</p>
+        </div>
+    </div>
 
-    <dl class="row">
-        <dt class="col-sm-3">Email</dt>
-        <dd class="col-sm-9">@_user.Email</dd>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card app-card h-100">
+                <div class="card-body p-4 d-flex align-items-center gap-3">
+                    <UserAvatar Name="@(_user.FullName ?? "Usuario")" Size="lg" />
+                    <div>
+                        <h2 class="h5 mb-1">@_user.FullName</h2>
+                        <p class="text-muted mb-2">@_user.Email</p>
+                        <span class="badge text-bg-primary">@string.Join(", ", _user.Roles)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-        <dt class="col-sm-3">Rol</dt>
-        <dd class="col-sm-9">@string.Join(", ", _user.Roles)</dd>
-    </dl>
+        <div class="col-lg-5">
+            <div class="card app-card h-100">
+                <div class="card-body p-4">
+                    <p class="eyebrow">Cuenta</p>
+                    <h2 class="h5">Acceso activo</h2>
+                    <p class="text-muted mb-0">
+                        Podés actualizar tu contraseña desde
+                        <a href="account/password">Mi contraseña</a>.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
 }
 
 @code {

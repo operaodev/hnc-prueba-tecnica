@@ -88,6 +88,19 @@ URLs de `launchSettings.json`:
 - HTTP: `http://localhost:5121`
 - HTTPS: `https://localhost:7213`
 
+## Tests
+
+`HNCApp.Web.Tests` incluye componentes con bUnit y flujos completos con
+Playwright:
+
+```powershell
+dotnet test test/HNCApp.Web.Tests/HNCApp.Web.Tests.csproj
+```
+
+Los E2E usan Edge (`channel: msedge`), requieren PostgreSQL y reutilizan la app
+si ya está corriendo en `http://localhost:5121`. Si no está corriendo, el
+fixture la inicia con `dotnet run` y la detiene al terminar.
+
 ## Verificación manual
 
 1. Sin sesión, `/` y `/admin/users` redirigen a `/login`.
