@@ -1,7 +1,33 @@
 ﻿@page "/"
+@attribute [Authorize]
+@inject ICurrentUser CurrentUser
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Inicio</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>Inicio</h1>
 
-Welcome to your new app.
+@if (_user is null)
+{
+    <p><em>Cargando...</em></p>
+}
+else
+{
+    <p class="lead">Hola, @_user.FullName.</p>
+
+    <dl class="row">
+        <dt class="col-sm-3">Email</dt>
+        <dd class="col-sm-9">@_user.Email</dd>
+
+        <dt class="col-sm-3">Rol</dt>
+        <dd class="col-sm-9">@string.Join(", ", _user.Roles)</dd>
+    </dl>
+}
+
+@code {
+    private CurrentUserInfo? _user;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = await CurrentUser.GetAsync();
+    }
+}

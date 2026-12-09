@@ -1,8 +1,8 @@
 # AGENTS.md
 
 .NET 10 / Blazor Server internal app with ASP.NET Core Identity, PostgreSQL and a layered
-(Clean Architecture) solution. The user domain is implemented; `Counter`/`Weather` remain
-template pages.
+(Clean Architecture) solution. The user domain is implemented; the remaining template
+pages were removed.
 
 ## Layout
 
@@ -33,7 +33,10 @@ docker compose up -d --wait
 dotnet build HNCApp.slnx
 dotnet test HNCApp.slnx
 dotnet run --project src/HNCApp.Web
+dotnet watch run --project src/HNCApp.Web
 ```
+
+- Use `dotnet watch run` for hot reload; `dotnet run` does not enable it.
 
 - The solution file is `HNCApp.slnx` (not `.sln`).
 - Requires the .NET 10 SDK (verified with 10.0.403) and Docker for PostgreSQL 17.
@@ -60,7 +63,7 @@ dotnet ef database update -p src/HNCApp.Infrastructure -s src/HNCApp.Web
 ## Dev seed
 
 | Email | Role | Password |
-|---|---|---|
+| --- | --- | --- |
 | `admin@hnc.local` | Administrador | `Admin123!` |
 | `supervisor@hnc.local` | Supervisor | `Ventas123!` |
 | `empleado@hnc.local` | Empleado | `Ventas123!` |

@@ -1,6 +1,6 @@
 ﻿<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">HNCApp.Web</a>
+        <a class="navbar-brand" href="">HNCApp</a>
     </div>
 </div>
 
@@ -10,21 +10,42 @@
     <nav class="nav flex-column">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
             </NavLink>
         </div>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
+        <AuthorizeView Roles="@UserRoles.Administrator">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/users">
+                        <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Usuarios
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
+        <AuthorizeView>
+            <Authorized Context="auth">
+                <div class="nav-item px-3 mt-4 border-top border-secondary pt-3">
+                    <div class="small text-white-50">
+                        @(auth.User.FindFirst("full_name")?.Value ?? auth.User.Identity?.Name)
+                    </div>
+                    <div class="small text-white-50">
+                        @auth.User.FindAll(ClaimTypes.Role).FirstOrDefault()?.Value
+                    </div>
+
+                    <NavLink class="nav-link px-0 mt-2" href="account/password">
+                        Mi contraseña
+                    </NavLink>
+
+                    <form method="post" action="/logout" class="mt-2">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-sm btn-outline-light w-100">
+                            Cerrar sesión
+                        </button>
+                    </form>
+                </div>
+            </Authorized>
+        </AuthorizeView>
     </nav>
 </div>
-

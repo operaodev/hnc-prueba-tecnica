@@ -1,0 +1,326 @@
+@page "/admin/users"
+@using ValidationException = HNCApp.Application.Common.Exceptions.ValidationException
+@attribute [Authorize(Policy = Policies.AdministratorOnly)]
+@rendermode InteractiveServer
+@inject UserManagementService UserService
+@inject ICurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Usuarios</PageTitle>
+
+<h1>Usuarios</h1>
+
+<AlertMessage Message="@_error" />
+<AlertMessage Type="success" Message="@_success" />
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Nuevo usuario</h2>
+
+                <EditForm Model="_form" OnValidSubmit="CreateUser">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label" for="full-name">Nombre completo</label>
+                        <InputText id="full-name" class="form-control" @bind-Value="_form.FullName" />
+                        <ValidationMessage For="() => _form.FullName" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="new-email">Email</label>
+                        <InputText id="new-email" class="form-control" @bind-Value="_form.Email" />
+                        <ValidationMessage For="() => _form.Email" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="role">Rol</label>
+                        <InputSelect id="role" class="form-select" @bind-Value="_form.Role">
+                            @foreach (var role in UserRoles.All)
+                            {
+                                <option value="@role">@role</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => _form.Role" />
+                    </div>
+
+                    <PasswordFields @bind-Password="_form.Password"
+                                    @bind-ConfirmPassword="_form.ConfirmPassword"
+                                    @bind-ShowConfirm="_showCreateConfirm"
+                                    GeneratedPasswordChanged="SetGeneratedPassword"
+                                    PasswordId="new-password"
+                                    ConfirmId="confirm-password"
+                                    ShowGenerateButton="true" />
+
+                    <button type="submit" class="btn btn-primary">Crear usuario</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in _users)
+                    {
+                        <tr>
+                            <td>@user.FullName</td>
+                            <td>@user.Email</td>
+                            <td>@user.Role</td>
+                            <td>
+                                <span class="badge @(user.IsActive ? "text-bg-success" : "text-bg-secondary")">
+                                    @(user.IsActive ? "Activo" : "Desactivado")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                @if (user.IsActive)
+                                {
+                                    @if (user.Id == _currentUserId)
+                                    {
+                                        <a class="btn btn-sm btn-outline-secondary"
+                                           href="account/password">
+                                            Mi contraseña
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                                @onclick="() => StartPasswordReset(user)">
+                                            Contraseña
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => Deactivate(user)">
+                                            Desactivar
+                                        </button>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (_passwordUser is not null)
+        {
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Cambiar contraseña de @_passwordUser.FullName</h2>
+                    <p class="text-muted">
+                        El usuario deberá iniciar sesión nuevamente después del cambio.
+                    </p>
+
+                    <EditForm Model="_passwordForm" OnValidSubmit="ResetPassword">
+                        <DataAnnotationsValidator />
+
+                        <PasswordFields @bind-Password="_passwordForm.NewPassword"
+                                        @bind-ConfirmPassword="_passwordForm.ConfirmPassword"
+                                        @bind-ShowConfirm="_showResetConfirm"
+                                        GeneratedPasswordChanged="SetGeneratedPassword"
+                                        PasswordId="reset-password"
+                                        ConfirmId="reset-password-confirm"
+                                        PasswordLabel="Nueva contraseña"
+                                        ShowGenerateButton="true" />
+
+                        <button type="submit" class="btn btn-primary">Guardar contraseña</button>
+                        <button type="button" class="btn btn-outline-secondary"
+                                @onclick="CancelPasswordReset">
+                            Cancelar
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<UserListItem> _users = [];
+    private CreateUserForm _form = new();
+    private ResetPasswordForm _passwordForm = new();
+    private UserListItem? _passwordUser;
+    private bool _showCreateConfirm = true;
+    private bool _showResetConfirm = true;
+    private string? _generatedPassword;
+    private string? _error;
+    private string? _success;
+    private Guid? _currentUserId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var currentUser = await CurrentUser.GetAsync();
+        _currentUserId = currentUser.Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _users = (await UserService.ListUsersAsync()).ToList();
+    }
+
+    private async Task CreateUser()
+    {
+        _error = null;
+        _success = null;
+
+        try
+        {
+            await UserService.CreateUserAsync(new CreateUserRequest
+            {
+                FullName = _form.FullName,
+                Email = _form.Email,
+                Role = _form.Role,
+                Password = _form.Password
+            });
+
+            var generatedPassword = _generatedPassword;
+            _form = new CreateUserForm();
+            _showCreateConfirm = true;
+            _generatedPassword = null;
+            _success = string.IsNullOrWhiteSpace(generatedPassword)
+                ? "Usuario creado."
+                : $"Usuario creado. Contraseña generada: {generatedPassword}";
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is UserPolicyException or ValidationException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task Deactivate(UserListItem user)
+    {
+        _error = null;
+        _success = null;
+
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"¿Desactivar a {user.FullName}? No podrá volver a iniciar sesión.");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await UserService.DeactivateUserAsync(user.Id);
+            _success = "Usuario desactivado.";
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is UserPolicyException or ValidationException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void StartPasswordReset(UserListItem user)
+    {
+        if (user.Id == _currentUserId)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+        _passwordUser = user;
+        _passwordForm = new ResetPasswordForm();
+        _showResetConfirm = true;
+        _generatedPassword = null;
+    }
+
+    private void CancelPasswordReset()
+    {
+        _passwordUser = null;
+        _passwordForm = new ResetPasswordForm();
+        _showResetConfirm = true;
+        _generatedPassword = null;
+    }
+
+    private async Task ResetPassword()
+    {
+        if (_passwordUser is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+
+        try
+        {
+            await UserService.ChangePasswordAsync(new ChangePasswordRequest
+            {
+                UserId = _passwordUser.Id,
+                NewPassword = _passwordForm.NewPassword
+            });
+
+            var generatedPassword = _generatedPassword;
+            var message = $"Contraseña actualizada para {_passwordUser.FullName}. Deberá iniciar sesión nuevamente.";
+
+            if (!string.IsNullOrWhiteSpace(generatedPassword))
+            {
+                message += $" Contraseña generada: {generatedPassword}";
+            }
+
+            _success = message;
+            _passwordUser = null;
+            _passwordForm = new ResetPasswordForm();
+            _showResetConfirm = true;
+            _generatedPassword = null;
+        }
+        catch (Exception exception) when (exception is UserPolicyException or ValidationException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void SetGeneratedPassword(string? password)
+    {
+        _generatedPassword = password;
+    }
+
+    public sealed class CreateUserForm
+    {
+        [Required(ErrorMessage = "El nombre completo es obligatorio.")]
+        [StringLength(150, ErrorMessage = "El nombre no puede superar los 150 caracteres.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "El email es obligatorio.")]
+        [EmailAddress(ErrorMessage = "El email no es válido.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "El rol es obligatorio.")]
+        public string Role { get; set; } = UserRoles.Employee;
+
+        [Required(ErrorMessage = "La contraseña es obligatoria.")]
+        [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirmá la contraseña.")]
+        [Compare(nameof(Password), ErrorMessage = "Las contraseñas no coinciden.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+
+    public sealed class ResetPasswordForm
+    {
+        [Required(ErrorMessage = "La contraseña es obligatoria.")]
+        [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirmá la contraseña.")]
+        [Compare(nameof(NewPassword), ErrorMessage = "Las contraseñas no coinciden.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}
