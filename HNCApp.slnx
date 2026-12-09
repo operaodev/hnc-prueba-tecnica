@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HNCApp.Application/HNCApp.Application.csproj" />
+    <Project Path="src/HNCApp.Domain/HNCApp.Domain.csproj" />
+    <Project Path="src/HNCApp.Infrastructure/HNCApp.Infrastructure.csproj" />
+    <Project Path="src/HNCApp.Web/HNCApp.Web.csproj" />
+  </Folder>
+</Solution>
