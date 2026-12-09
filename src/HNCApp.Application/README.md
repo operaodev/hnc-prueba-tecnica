@@ -15,6 +15,7 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - `ListUsersAsync`: lista usuarios. Solo administrador.
 - `CreateUserAsync`: crea un usuario con un rol válido. Solo administrador.
 - `DeactivateUserAsync`: desactiva un usuario. Solo administrador.
+- `ChangePasswordAsync`: cambia la contraseña propia o resetea la de otro usuario.
 - Impide que un administrador se desactive a sí mismo.
 - Impide desactivar al último administrador activo.
 
@@ -36,18 +37,34 @@ dependencias viven en Infrastructure y Web.
 
 Identity valida duplicados y reglas de contraseña. Application no repite esa verificación.
 
+## Flujo de cambio de contraseña
+
+1. Obtener el actor con `ICurrentUser`.
+2. Determinar el usuario objetivo: el indicado o el actor actual.
+3. Si el objetivo es otro usuario, exigir rol `Administrador`.
+4. Si el objetivo es el actor, exigir la contraseña actual.
+5. Delegar en `ChangePasswordAsync` o `ResetPasswordAsync` del store.
+
+Identity rota el security stamp al cambiar o resetear la contraseña, por lo
+que las sesiones abiertas del usuario objetivo quedan invalidadas.
+
 ## Modelos
 
 - `CurrentUserInfo`: id, nombre completo, email y roles del actor.
 - `CreateUserRequest`: datos del formulario de creación.
 - `NewUserAccount`: datos que recibe el store.
 - `CreateUserResult`: resultado de Identity traducido a Application.
+- `ChangePasswordRequest`: usuario objetivo, contraseña actual opcional y nueva.
+- `ChangePasswordResult`: resultado del cambio o reset.
 - `UserAccount`: usuario que devuelve el store.
 - `UserListItem`: usuario que consume la UI.
 
 ## Reglas
 
 - Solo `Administrador` gestiona usuarios.
+- Un administrador puede resetear la contraseña de otro usuario sin pedir la actual.
+- El propietario siempre debe informar su contraseña actual para cambiarla.
+- Un usuario no administrador no puede resetear la contraseña de otro.
 - Cada usuario tiene exactamente un rol.
 - Un usuario desactivado no se elimina físicamente.
 - La autorización se valida en Application, no solo en la página.
@@ -63,12 +80,12 @@ entidades de área sin un pedido explícito.
 
 ## Tests
 
-`test/HNCApp.Tests` cubre las reglas de autorización y los casos de
-creación/desactivación con fakes, sin base de datos.
+`test/HNCApp.Application.Tests` cubre los casos de uso con fakes, sin base de
+datos.
 
 ## Fuera de alcance
 
-- Cambio o reseteo de contraseña.
+- Recuperación de contraseña por email.
 - Reactivación de usuarios.
 - Permisos por recurso.
 - Auditoría detallada.

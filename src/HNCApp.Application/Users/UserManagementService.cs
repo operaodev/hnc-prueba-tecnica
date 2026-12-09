@@ -93,4 +93,64 @@ public sealed class UserManagementService(
 
         await userAccountStore.DeactivateAsync(userId, cancellationToken);
     }
+
+    public async Task ChangePasswordAsync(
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await currentUser.GetAsync(cancellationToken);
+        if (actor.Id is null)
+        {
+            throw new UserPolicyException("No hay un usuario autenticado.");
+        }
+
+        var targetUserId = request.UserId ?? actor.Id.Value;
+        var isSelf = targetUserId == actor.Id.Value;
+
+        if (!isSelf)
+        {
+            UserAccessPolicy.EnsureCanManageUsers(actor.Roles);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            throw new ValidationException("La nueva contraseña es obligatoria.");
+        }
+
+        var target = await userAccountStore.FindByIdAsync(targetUserId, cancellationToken)
+            ?? throw new ValidationException("El usuario no existe.");
+
+        if (!target.IsActive)
+        {
+            throw new ValidationException("No se puede cambiar la contraseña de un usuario desactivado.");
+        }
+
+        ChangePasswordResult result;
+
+        if (isSelf)
+        {
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+            {
+                throw new ValidationException("La contraseña actual es obligatoria.");
+            }
+
+            result = await userAccountStore.ChangePasswordAsync(
+                targetUserId,
+                request.CurrentPassword,
+                request.NewPassword,
+                cancellationToken);
+        }
+        else
+        {
+            result = await userAccountStore.ResetPasswordAsync(
+                targetUserId,
+                request.NewPassword,
+                cancellationToken);
+        }
+
+        if (!result.Succeeded)
+        {
+            throw new ValidationException(string.Join(" ", result.Errors));
+        }
+    }
 }
