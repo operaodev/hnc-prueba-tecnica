@@ -30,13 +30,15 @@ pages were removed.
 ## Commands
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --build --wait
+docker compose up -d postgres
 dotnet build HNCApp.slnx
 dotnet test HNCApp.slnx
-dotnet run --project src/HNCApp.Web
 dotnet watch run --project src/HNCApp.Web
 ```
 
+- Full stack in Docker: `docker compose up -d --build --wait` (web on `localhost:5121`).
+- Local dev: start only `postgres`, then use `dotnet watch run`.
 - Use `dotnet watch run` for hot reload; `dotnet run` does not enable it.
 - `dotnet test HNCApp.slnx` includes Playwright E2E in `HNCApp.Web.Tests`; it needs PostgreSQL and Edge. The fixture starts the app if needed.
 
@@ -44,7 +46,7 @@ dotnet watch run --project src/HNCApp.Web
 - Requires the .NET 10 SDK (verified with 10.0.403) and Docker for PostgreSQL 17.
 - Dev URLs: http `localhost:5121`, https `localhost:7213` (Development).
 - Development startup runs EF migrations and the seed (`Seed:Enabled = true`).
-- Reset local DB: `docker compose down -v` then `docker compose up -d --wait`.
+- Reset local DB: `docker compose down -v` then `docker compose up -d --build --wait`.
 
 ## Migrations
 

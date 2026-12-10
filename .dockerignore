@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+.git/
+.gitignore
+.vs/
+.idea/
+.vscode/
+**/App_Data/
+test/
+**/node_modules/
+**/test-results/
+**/playwright-report/
+*.db
+*.db-shm
+*.db-wal

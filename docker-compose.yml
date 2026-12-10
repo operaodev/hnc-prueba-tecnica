@@ -16,5 +16,24 @@ services:
       timeout: 5s
       retries: 10
 
+  web:
+    build:
+      context: .
+      dockerfile: src/HNCApp.Web/Dockerfile
+    container_name: hncapp-web
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=hncapp;Username=hncapp;Password=hncapp_dev
+      Seed__Enabled: "true"
+    ports:
+      - "5121:8080"
+    volumes:
+      - hncapp_keys:/app/App_Data/keys
+
 volumes:
   hncapp_pgdata:
+  hncapp_keys:

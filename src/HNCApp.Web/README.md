@@ -73,13 +73,16 @@ confirmación.
 
 ## Ejecutar
 
+Todo el stack con Docker:
+
 ```powershell
-dotnet run --project src/HNCApp.Web
+docker compose up -d --build --wait
 ```
 
-Para desarrollo con hot reload:
+Para desarrollo local con hot reload:
 
 ```powershell
+docker compose up -d postgres
 dotnet watch run --project src/HNCApp.Web
 ```
 

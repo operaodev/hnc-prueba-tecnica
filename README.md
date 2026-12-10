@@ -26,32 +26,33 @@ Solo el rol Administrador puede listar, crear y desactivar usuarios.
 
 ## Inicio rápido
 
-1. Levantar PostgreSQL:
+### Opción A: todo en Docker
 
-   ```powershell
-   docker compose up -d --wait
-   ```
+```powershell
+docker compose up -d --build --wait
+```
 
-2. Compilar y probar:
+Abrir `http://localhost:5121`.
 
-   ```powershell
-   dotnet build HNCApp.slnx
-   dotnet test HNCApp.slnx
-   ```
+### Opción B: desarrollo local con hot reload
 
-3. Ejecutar la aplicación:
+```powershell
+docker compose up -d postgres
+dotnet build HNCApp.slnx
+dotnet test HNCApp.slnx
+dotnet watch run --project src/HNCApp.Web
+```
 
-   ```powershell
-   dotnet run --project src/HNCApp.Web
-   ```
+Abrir `http://localhost:5121` o `https://localhost:7213`. Si usás HTTPS por
+primera vez:
 
-4. Abrir `http://localhost:5121` o `https://localhost:7213`. Si usás HTTPS por primera vez:
+```powershell
+dotnet dev-certs https --trust
+```
 
-   ```powershell
-   dotnet dev-certs https --trust
-   ```
-
-En Development, la aplicación aplica las migraciones y ejecuta el seed automáticamente.
+En Development, la aplicación aplica las migraciones y ejecuta el seed
+automáticamente. No ejecutes la app local y el contenedor `web` al mismo tiempo:
+ambos usan el puerto `5121`.
 
 ## Credenciales de desarrollo
 
