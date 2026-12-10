@@ -13,7 +13,7 @@ El sistema cubre dos necesidades:
 
 La aplicación ya está desplegada en Render para probarla:
 
-**https://hnc-prueba-tecnica.onrender.com**
+**<https://hnc-prueba-tecnica.onrender.com>**
 
 Si el servicio estuvo inactivo, la primera carga puede demorar por el arranque
 del contenedor. Las credenciales de desarrollo están más abajo; en un entorno
@@ -94,6 +94,57 @@ Web -> Infrastructure -> Application -> Domain
 
 Domain y Application no referencian EF Core, ASP.NET Core ni Identity.
 Web e Infrastructure no contienen reglas de negocio.
+
+## Diagrama de arquitectura
+
+El diagrama final de capas e integraciones está en la raíz del repositorio:
+
+[`hncapp-architecture.html`](hncapp-architecture.html)
+
+Es un HTML autónomo: abrirlo directo en el navegador, sin servidor.
+
+```powershell
+Start-Process ./hncapp-architecture.html
+```
+
+Incluye temas claro/oscuro, zoom y exportación. Muestra el flujo
+Usuario → Web → Application → Domain, la autenticación con Identity, la
+implementación de puertos en Infrastructure y las integraciones con PostgreSQL y
+Cloudinary.
+
+La skill Archify **no se versiona** en el repositorio: queda instalada en el
+harness local del agente. Lo único versionado es el HTML final. Si hace falta
+instalarla en otra máquina:
+
+```powershell
+npx skills add tt-a1i/archify -y
+```
+
+### Actualizar el diagrama con nuevas funcionalidades
+
+Cuando una funcionalidad cambie capas, componentes o integraciones:
+
+1. Pedirle a un agente que actualice el diagrama leyendo el código actual. El
+   agente crea un `candidate.json` temporal (no se versiona) con:
+   - componentes y conexiones;
+   - etiquetas y sublabels;
+   - referencias `sources` a archivo y líneas reales;
+   - `meta.repository.revision` con el SHA del commit base.
+2. Generar el HTML con la skill instalada en el harness:
+
+```powershell
+node .agents/skills/archify/bin/archify.mjs finalize architecture `
+  <candidate.json> `
+  hncapp-architecture.html `
+  --repo-root . --quality showcase
+```
+
+3. Revisar el HTML en el navegador. Si hay cruces o textos ilegibles, ajustar el
+   candidate y regenerar.
+4. Commitear **solo** `hncapp-architecture.html` junto con la funcionalidad.
+
+No editar el HTML a mano. No se versionan el candidate, los receipts, las
+capturas ni la skill.
 
 ## Estructura del repositorio
 
