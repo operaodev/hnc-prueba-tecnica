@@ -1,7 +1,7 @@
 # HNCApp
 
-Aplicación interna de gestión de usuarios para personal de la empresa. No tiene registro
-público: los usuarios los crea un administrador.
+Aplicación interna de gestión de usuarios y contactos de negocio para personal de
+la empresa. No tiene registro público: los usuarios los crea un administrador.
 
 ## Stack
 
@@ -13,8 +13,11 @@ público: los usuarios los crea un administrador.
 
 ## Alcance actual
 
-El único dominio modelado es **Usuarios/Roles**. No se modelan áreas, departamentos ni
-sucursales; la empresa es pequeña y el alcance se limita a roles por usuario.
+Dominios modelados:
+
+- **Usuarios/Roles**: administración de cuentas internas.
+- **Contactos**: clientes y proveedores, con documentos, teléfonos, correos y foto
+  opcional.
 
 Roles del sistema:
 
@@ -22,7 +25,12 @@ Roles del sistema:
 - Supervisor
 - Empleado
 
-Solo el rol Administrador puede listar, crear y desactivar usuarios.
+Solo el rol Administrador puede listar, crear y desactivar usuarios. Para contactos,
+Administrador y Supervisor tienen CRUD completo; Empleado administra clientes y solo
+lee proveedores.
+
+La persistencia y las pantallas de contactos todavía no están implementadas: por ahora
+existen Domain, Application y sus tests.
 
 ## Inicio rápido
 
@@ -76,8 +84,8 @@ ambos usan el puerto `5121`.
 
 ## Estructura
 
-- `src/HNCApp.Domain`: roles y reglas puras.
-- `src/HNCApp.Application`: casos de uso y contratos.
+- `src/HNCApp.Domain`: roles, contactos y reglas puras.
+- `src/HNCApp.Application`: casos de uso y contratos de usuarios/contactos.
 - `src/HNCApp.Infrastructure`: Identity, EF Core, PostgreSQL y seed.
 - `src/HNCApp.Web`: login Blazor, autorización y páginas.
 - `test/HNCApp.Domain.Tests`: pruebas de reglas de dominio.

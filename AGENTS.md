@@ -6,8 +6,8 @@ pages were removed.
 
 ## Layout
 
-- `src/HNCApp.Domain` — no project references; roles and business rules only. No area/department model.
-- `src/HNCApp.Application` — references Domain; use cases and persistence contracts.
+- `src/HNCApp.Domain` — no project references; users, contacts and business rules. No area/department model.
+- `src/HNCApp.Application` — references Domain; user/contact use cases and persistence contracts.
 - `src/HNCApp.Infrastructure` — references Application + Domain; Identity, EF Core, PostgreSQL, seed.
 - `src/HNCApp.Web` — Blazor Server host, references Application + Infrastructure.
 - `test/HNCApp.Domain.Tests` — xUnit tests for domain rules.
@@ -26,6 +26,11 @@ pages were removed.
 - Password changes rotate the Identity security stamp and invalidate the target user's sessions.
 - Deactivation sets `IsActive = false` and rotates the Identity security stamp; users are never hard-deleted.
 - **Do not add Area/department/branch modeling unless the user explicitly asks.** The small-company scope is roles only.
+- Contacts: Admin/Supervisor full CRUD for clients and suppliers; Employee full CRUD for clients, read-only suppliers.
+- Only Admin/Supervisor can change a contact's type. Employees must not convert clients to suppliers.
+- Contact document: DNI 8 digits; Carnet de Extranjería 9-12 alphanumeric; unique by type + number.
+- Contact phones: at least one E.164; Peru `+51` plus 9 digits. Emails: at least one, no duplicates. Photo optional URL.
+- Contact persistence/UI is not implemented yet; Domain and Application only.
 
 ## Commands
 

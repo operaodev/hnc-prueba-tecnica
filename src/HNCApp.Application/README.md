@@ -1,6 +1,6 @@
 # HNCApp.Application
 
-Capa de casos de uso del sistema de usuarios. Orquesta reglas de dominio y
+Capa de casos de uso de usuarios y contactos. Orquesta reglas de dominio y
 contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 
 ## Responsabilidad
@@ -18,12 +18,17 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - `ChangePasswordAsync`: cambia la contraseña propia o resetea la de otro usuario.
 - Impide que un administrador se desactive a sí mismo.
 - Impide desactivar al último administrador activo.
+- `ListContactsAsync` / `GetContactByIdAsync`: consulta de contactos.
+- `CreateContactAsync`: crea un contacto validando documento, teléfonos y correos.
+- `UpdateContactAsync`: edita contacto; los empleados solo pueden editar clientes.
+- `DeleteContactAsync`: elimina físicamente; los empleados solo pueden eliminar clientes.
 
 ## Contratos
 
 - `Abstractions/ICurrentUser.cs`: obtiene el actor autenticado.
 - `Abstractions/IUserAccountStore.cs`: persistencia de usuarios.
-- `Users/Models/*`: DTOs de entrada y salida.
+- `Abstractions/IContactRepository.cs`: persistencia de contactos.
+- `Users/Models/*` y `Contacts/Models/*`: DTOs de entrada y salida.
 
 Application no conoce `UserManager`, `SignInManager` ni `HttpContext`. Esas
 dependencias viven en Infrastructure y Web.
@@ -69,9 +74,19 @@ que las sesiones abiertas del usuario objetivo quedan invalidadas.
 - Un usuario desactivado no se elimina físicamente.
 - La autorización se valida en Application, no solo en la página.
 
+## Contactos
+
+- `ContactService` aplica `ContactAccessPolicy` antes de cada operación.
+- Unicidad de documento por tipo + número, excluyendo el contacto actual al editar.
+- Empleado: CRUD completo de clientes; proveedores solo lectura.
+- Solo `Administrador` y `Supervisor` pueden cambiar el tipo de contacto.
+- La persistencia se define con `IContactRepository`; la implementación EF/UI queda
+  para Infrastructure y Web.
+
 ## Roles
 
-`Administrador`, `Supervisor` y `Empleado` (acceso básico de solo lectura).
+`Administrador`, `Supervisor` y `Empleado`. El empleado administra clientes y
+solo lee proveedores.
 
 ## Sin áreas
 
@@ -80,8 +95,8 @@ entidades de área sin un pedido explícito.
 
 ## Tests
 
-`test/HNCApp.Application.Tests` cubre los casos de uso con fakes, sin base de
-datos.
+`test/HNCApp.Application.Tests` cubre los casos de uso de usuarios y contactos
+con fakes, sin base de datos.
 
 ## Fuera de alcance
 
