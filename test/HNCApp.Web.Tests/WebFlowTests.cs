@@ -2,6 +2,7 @@
 
 namespace HNCApp.Web.Tests;
 
+[Trait("Category", "E2E")]
 [Collection("web-e2e")]
 public sealed class WebFlowTests
 {

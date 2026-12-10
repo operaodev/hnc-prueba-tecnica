@@ -87,6 +87,36 @@ ambos usan el puerto `5121`.
 
 Cada capa tiene su propio `README.md` con detalle.
 
+## CI
+
+El workflow `.github/workflows/ci.yml` corre en:
+
+- `pull_request` hacia `main`;
+- `push` a `main`;
+- ejecución manual.
+
+Hace restore, build, tests de dominio/Application/Infrastructure/componentes y
+tests E2E con PostgreSQL y Chromium.
+
+Para que un merge **no se pueda completar** si falla CI, configurá el ruleset de
+`main` así:
+
+- Require a pull request before merging.
+- **Require status checks to pass**: seleccioná el check `Build and test` del
+  workflow `CI` (GitHub puede mostrarlo como `CI / Build and test`).
+- Require branches to be up to date before merging: activado.
+- Require deployments to succeed: **desactivado**; no hay environments de
+  deploy, los tests corren en el job de CI.
+
+El check aparece en la lista después de que el workflow corra al menos una vez
+sobre un PR. El texto “commits must first be pushed to another ref where the
+checks pass” es el comportamiento esperado: los checks corren en la rama del PR
+antes del merge.
+
+Un workflow disparado por `push` a `main` corre **después** del merge y no puede
+cancelarlo retroactivamente. El bloqueo real ocurre en el PR mediante el
+required status check.
+
 ## Base de datos
 
 La connection string de desarrollo está en

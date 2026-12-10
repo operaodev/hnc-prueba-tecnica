@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hncapp
+          POSTGRES_USER: hncapp
+          POSTGRES_PASSWORD: hncapp_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hncapp -d hncapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ConnectionStrings__Default: Host=localhost;Port=5432;Database=hncapp;Username=hncapp;Password=hncapp_ci
+      PLAYWRIGHT_CHANNEL: chromium
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore HNCApp.slnx
+
+      - name: Build
+        run: dotnet build HNCApp.slnx --no-restore
+
+      - name: Unit, application, infrastructure and component tests
+        run: dotnet test HNCApp.slnx --no-build --filter "Category!=E2E"
+
+      - name: Install Playwright Chromium
+        run: pwsh test/HNCApp.Web.Tests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
+
+      - name: End-to-end tests
+        run: dotnet test test/HNCApp.Web.Tests/HNCApp.Web.Tests.csproj --no-build --filter "Category=E2E"

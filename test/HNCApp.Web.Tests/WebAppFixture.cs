@@ -18,11 +18,23 @@ public sealed class WebAppFixture : IAsyncLifetime
         _appProcess = await EnsureAppIsRunningAsync();
 
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
-        Browser = await Playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+
+        var channel = Environment.GetEnvironmentVariable("PLAYWRIGHT_CHANNEL");
+        var launchOptions = new BrowserTypeLaunchOptions
         {
-            Channel = "msedge",
             Headless = true
-        });
+        };
+
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            launchOptions.Channel = "msedge";
+        }
+        else if (channel != "chromium")
+        {
+            launchOptions.Channel = channel;
+        }
+
+        Browser = await Playwright.Chromium.LaunchAsync(launchOptions);
     }
 
     public async Task DisposeAsync()

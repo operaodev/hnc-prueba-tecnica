@@ -43,6 +43,8 @@ dotnet watch run --project src/HNCApp.Web
 - Local dev: start only `postgres`, then use `dotnet watch run`.
 - Use `dotnet watch run` for hot reload; `dotnet run` does not enable it.
 - `dotnet test HNCApp.slnx` includes Playwright E2E in `HNCApp.Web.Tests`; it needs PostgreSQL and Edge. The fixture starts the app if needed.
+- CI is `.github/workflows/ci.yml`; it runs unit/component tests with `--filter "Category!=E2E"` and E2E with `--filter "Category=E2E"`. In CI, Playwright uses Chromium via `PLAYWRIGHT_CHANNEL=chromium`.
+- Blocking merges requires the GitHub ruleset check `Build and test` from workflow `CI` (shown as `CI / Build and test`); enable "Require status checks", not "Require deployments". A push workflow cannot cancel an already completed merge.
 
 - The solution file is `HNCApp.slnx` (not `.sln`).
 - Requires the .NET 10 SDK (verified with 10.0.403) and Docker for PostgreSQL 17.
