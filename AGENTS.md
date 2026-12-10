@@ -8,7 +8,7 @@ pages were removed.
 
 - `src/HNCApp.Domain` — no project references; users, contacts and business rules. No area/department model.
 - `src/HNCApp.Application` — references Domain; user/contact use cases and persistence contracts.
-- `src/HNCApp.Infrastructure` — references Application + Domain; Identity, EF Core, PostgreSQL, seed.
+- `src/HNCApp.Infrastructure` — references Application + Domain; Identity, EF Core, PostgreSQL, Cloudinary, seed.
 - `src/HNCApp.Web` — Blazor Server host, references Application + Infrastructure.
 - `test/HNCApp.Domain.Tests` — xUnit tests for domain rules.
 - `test/HNCApp.Application.Tests` — xUnit tests for application use cases.
@@ -29,8 +29,10 @@ pages were removed.
 - Contacts: Admin/Supervisor full CRUD for clients and suppliers; Employee full CRUD for clients, read-only suppliers.
 - Only Admin/Supervisor can change a contact's type. Employees must not convert clients to suppliers.
 - Contact document: DNI 8 digits; Carnet de Extranjería 9-12 alphanumeric; unique by type + number.
-- Contact phones: at least one E.164; Peru `+51` plus 9 digits. Emails: at least one, no duplicates. Photo optional URL.
-- Contact persistence/UI is not implemented yet; Domain and Application only.
+- Contact phones: optional E.164; Peru `+51` plus 9 digits. Emails: optional, no duplicates. Blank entries are ignored. A contact must have at least one phone or one email. Photo optional URL.
+- Contact photo upload: `ContactPhotoService` validates max 5 MB and JPEG/PNG/WebP, then `IContactPhotoStorage` uploads to Cloudinary (secure URL). Credentials come from `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret`.
+- Contacts keep audit data: `CreatedByUserId`/`CreatedByName`/`CreatedAt` at creation and `UpdatedByUserId`/`UpdatedByName`/`UpdatedAt` on every edit. Audit fields are set by Application, never by the form.
+- Contact persistence and UI are implemented; photos upload to Cloudinary.
 
 ## Commands
 

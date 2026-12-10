@@ -29,8 +29,11 @@ Solo el rol Administrador puede listar, crear y desactivar usuarios. Para contac
 Administrador y Supervisor tienen CRUD completo; Empleado administra clientes y solo
 lee proveedores.
 
-La persistencia y las pantallas de contactos todavía no están implementadas: por ahora
-existen Domain, Application y sus tests.
+La persistencia de contactos está implementada en Infrastructure (EF Core +
+PostgreSQL) y las pantallas Blazor ya permiten listar, crear, editar y eliminar
+contactos, incluida la subida opcional de fotos a Cloudinary. Cada contacto
+guarda quién lo creó, quién lo actualizó por última vez y las fechas
+correspondientes.
 
 ## Inicio rápido
 
@@ -123,11 +126,18 @@ Variables de entorno mínimas:
 ASPNETCORE_ENVIRONMENT=Production
 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 ConnectionStrings__Default=Host=<host-interno>;Port=5432;Database=<db>;Username=<user>;Password=<password>
+Cloudinary__CloudName=<cloud-name>
+Cloudinary__ApiKey=<api-key>
+Cloudinary__ApiSecret=<api-secret>
+Cloudinary__Folder=hncapp/contacts
 Seed__Enabled=true
 ```
 
 - `Seed__Enabled=true` crea los usuarios de prueba en el primer deploy. Pasalo a
   `false` cuando ya existan.
+- Las fotos de contactos se suben a Cloudinary; sin `Cloudinary__*` configurado
+  el alta/edición de contactos funciona, pero la subida de fotos falla con un
+  error de configuración.
 - El puerto lo inyecta Render en `PORT`; el contenedor lo usa automáticamente.
 - Render entrega la URL de PostgreSQL en formato URI; para Npgsql usá la forma
   `Host=...;Port=...;Database=...;Username=...;Password=...`.
