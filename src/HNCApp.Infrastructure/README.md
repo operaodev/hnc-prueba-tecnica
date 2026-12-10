@@ -1,7 +1,7 @@
 # HNCApp.Infrastructure
 
-Implementa la persistencia y las integraciones externas: ASP.NET Core Identity,
-EF Core sobre PostgreSQL y Cloudinary.
+Implementa la persistencia, las integraciones externas y la lectura de planillas:
+ASP.NET Core Identity, EF Core sobre PostgreSQL, Cloudinary y CSV/XLSX.
 
 ## Qué hace
 
@@ -9,6 +9,7 @@ EF Core sobre PostgreSQL y Cloudinary.
 - Persiste contactos, teléfonos, correos y auditoría con EF Core.
 - Aplica las migraciones y el seed de desarrollo.
 - Sube fotos de contactos a Cloudinary.
+- Lee planillas CSV y XLSX para la importación de contactos.
 - Traduce entre los contratos de Application y las tecnologías concretas.
 - Registra el `DbContext`, los repositorios, el storage y el seeder en DI.
 
@@ -68,11 +69,28 @@ Cloudinary__ApiSecret=<api-secret>
 Cloudinary__Folder=hncapp/contacts
 ```
 
+### Importación de planillas
+
+- `Import/ContactImportReader.cs` implementa `IContactImportReader`.
+- CSV con `CsvHelper`: detecta delimitador `,`, `;` o tabulación, soporta campos
+  entre comillas y BOM UTF-8.
+- XLSX con `ClosedXML`: lee la primera hoja y comienza en la fila 2.
+- Los encabezados se comparan sin distinguir mayúsculas, tildes, espacios ni
+  guiones.
+- Columnas requeridas: `Nombres`, `Apellidos`, `TipoDocumento`,
+  `NumeroDocumento`, `Telefonos`, `Correos` y `Tipo`; `FotoUrl` es opcional.
+- Las celdas vacías se devuelven como `null`; el número de fila conserva el
+  original de la planilla.
+- Si falta una columna obligatoria lanza `InvalidOperationException` con el
+  detalle; un formato no soportado lanza `NotSupportedException`.
+- No lee Google Sheets directamente.
+
 ### Composición
 
 - `DependencyInjection.AddInfrastructure` registra:
   - `AppDbContext` con Npgsql;
-  - `IUserAccountStore`, `IContactRepository` e `IContactPhotoStorage`;
+  - `IUserAccountStore`, `IContactRepository`, `IContactPhotoStorage` e
+    `IContactImportReader`;
   - `CloudinaryOptions` y `DbSeeder`.
 - `AppDbContextFactory` permite ejecutar `dotnet ef` sin arrancar Web.
 
@@ -115,6 +133,8 @@ El seed es idempotente y no reactiva usuarios desactivados.
 - `ContactService` contra el repositorio: flujos de permisos y persistencia.
 - `CloudinaryContactPhotoStorage`: credenciales faltantes, parámetros enviados,
   carpeta por defecto y errores de Cloudinary.
+- `ContactImportReader`: CSV con tildes/alias/delimitadores, valores entre
+  comillas, Excel, encabezados faltantes y las planillas de `docs/import-samples`.
 - Integración real de Cloudinary, marcada con `Category=Cloudinary`; se omite si
   no hay credenciales en el entorno.
 
@@ -122,9 +142,8 @@ El seed es idempotente y no reactiva usuarios desactivados.
 
 - Los tests automatizados usan EF Core InMemory; el índice único y las FK solo se
   comprueban contra PostgreSQL real de forma manual o con la migración aplicada.
-- Las migraciones solo se aplican automáticamente si `Seed:Enabled=true`, porque
-  `DbSeeder` es quien ejecuta `MigrateAsync`. Con el seed apagado hay que
-  aplicar `dotnet ef database update` en el deploy.
+- Las migraciones se aplican al arrancar la aplicación, con seed activo o no. El
+  seed solo agrega datos de desarrollo.
 - No se elimina la foto anterior en Cloudinary al reemplazarla o borrar el
   contacto.
 - No hay historial de auditoría ni tabla de cambios; solo creador y último
@@ -137,6 +156,9 @@ El seed es idempotente y no reactiva usuarios desactivados.
   persistente en Render se pierden al redeploy.
 - El seed solo debe usarse en desarrollo.
 - No hay recuperación de contraseña por email.
+- La importación solo soporta `.csv` y `.xlsx`; `.xls` y Google Sheets directo
+  quedan pendientes.
+- La lectura de planillas no persiste contactos; eso queda en Application/Web.
 
 ## Dependencias
 
