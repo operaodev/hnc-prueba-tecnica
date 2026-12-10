@@ -12,6 +12,7 @@ usuarios y gestión de contactos.
 - Ofrece listado, detalle, alta, edición y eliminación de contactos.
 - Muestra y sube fotos de contactos a Cloudinary.
 - Valida y normaliza teléfonos por país y arma enlaces de WhatsApp.
+- Revisa planillas CSV/XLSX y muestra las filas listas y las que necesitan revisión.
 
 ## Cómo lo hace
 
@@ -57,6 +58,38 @@ usuarios y gestión de contactos.
   servicio; muestra errores de dominio sin persistir.
 - Eliminar pide confirmación con el `confirm` del navegador.
 
+### Importación
+
+- El botón “Importar contactos” aparece en `/contacts` para Administrador y
+  Supervisor.
+- `/contacts/import` usa la política `ContactsManager`.
+- Acepta `.csv` y `.xlsx` de hasta 10 MB.
+- Muestra el total, las filas completas y las incompletas.
+- Cada fila se puede editar en memoria: nombres, apellidos, documento, teléfonos,
+  correos, tipo y foto.
+- Al cambiar un campo se revalida la fila y se actualiza su estado y sus errores
+  sin volver a subir el archivo.
+- La revalidación usa `ContactImportService.ValidateAsync`, que a su vez consulta
+  `ContactExistsAsync` para marcar documentos ya existentes.
+- **Agregar** llama a `ContactImportService.AddAsync`, guarda ese contacto y quita
+  la fila de la lista.
+- **Agregar los listos** llama a `ContactImportService.AddAllAsync`, guarda las filas
+  completas y deja las incompletas para corregirlas.
+- La validación de tamaño, formato y foto vive en Application; el componente solo
+  la consume.
+- La foto se adjunta por fila como archivo (JPEG/PNG/WebP, máximo 5 MB), no por
+  URL; se sube al agregar el contacto.
+- Cada fila incompleta muestra sus errores: campos faltantes, documento
+  inválido o existente, documento repetido en el archivo, teléfonos/correos
+  inválidos, tipo inválido o falta de canales.
+- Los teléfonos y correos válidos se muestran normalizados para que el usuario
+  pueda corregir la planilla y volver a analizarla.
+- Las filas se numeran desde 1 para los datos; la fila 1 de la planilla es el
+  encabezado.
+- Todavía no se importa una Google Sheet directo; se exporta a CSV.
+- La importación guarda contactos al usar Agregar o Agregar los listos.
+- Planillas de prueba: [`docs/import-samples`](../docs/import-samples/README.md).
+
 ### Fotos
 
 - `InputFile` acepta JPEG, PNG y WebP de hasta 5 MB.
@@ -69,7 +102,8 @@ usuarios y gestión de contactos.
 
 ### Teléfonos
 
-- `Services/PhoneNumberService.cs` usa `libphonenumber-csharp`.
+- `HNCApp.Application/Contacts/PhoneNumberService.cs` usa `libphonenumber-csharp`;
+  Web solo consume el servicio.
 - El selector muestra todos los países soportados, con Perú primero.
 - Los nombres de país provienen de `System.Globalization.RegionInfo`.
 - El usuario escribe el número local; se valida según el país y se guarda en
@@ -92,6 +126,7 @@ usuarios y gestión de contactos.
 | `/contacts/new` | Alta de contacto. |
 | `/contacts/{id}` | Detalle de solo lectura. |
 | `/contacts/{id}/edit` | Edición de contacto. |
+| `/contacts/import` | Análisis de planillas CSV/XLSX, solo `ContactsManager`. |
 
 ## Componentes y servicios propios
 
@@ -99,11 +134,12 @@ usuarios y gestión de contactos.
 - `Components/Shared/ContactAvatar.razor`: foto del contacto o iniciales.
 - `Components/Shared/PasswordInput.razor` y `PasswordFields.razor`: contraseñas
   con visibilidad y generación automática.
-- `Security/PasswordGenerator.cs`: contraseña aleatoria válida para Identity.
-- `Security/CurrentUser.cs`: implementa `ICurrentUser` desde claims.
-- `Services/PhoneNumberService.cs`: catálogo de países, normalización E.164,
-  split y placeholders.
+- `Security/CurrentUser.cs`: implementa `ICurrentUser` desde claims de Blazor;
+  es el adaptador del host para el puerto de Application.
 - `wwwroot/js/password-toggle.js`: toggle para el login SSR.
+
+La normalización de teléfonos, la generación de contraseñas y la orquestación de
+importación viven en Application; Web solo las consume.
 
 ## Configuración y ejecución
 
@@ -153,7 +189,9 @@ Cubre:
 - formulario de contacto: creación, edición, límites de texto, documento,
   correo, teléfono, foto y canales;
 - servicio de teléfonos por país;
-- E2E de login, usuarios y CRUD de contactos con restricciones por rol.
+- importación: lectura CSV/XLSX, filas válidas e incompletas y documento
+  existente;
+- E2E de login, usuarios, CRUD de contactos y análisis de una planilla CSV.
 
 Los E2E usan Edge (`channel: msedge`), requieren PostgreSQL y reutilizan la app
 si ya está corriendo en `http://localhost:5121`. Si no está corriendo, el
@@ -185,6 +223,10 @@ fixture la inicia con `dotnet run` y la detiene al terminar.
 - No hay búsqueda, paginación, filtros ni ordenamiento configurable en el
   directorio.
 - No hay acciones masivas, exportación ni impresión.
+- La importación acepta `.csv` y `.xlsx`, hasta 10 MB; `.xls` y Google Sheets
+  directo quedan pendientes.
+- La verificación de documento existente en la importación hace una consulta por
+  fila.
 - No hay internacionalización: los textos están en español fijo.
 - La vista previa de la foto mantiene el archivo en memoria como base64; un
   archivo de 5 MB ocupa varios MB en el circuito.

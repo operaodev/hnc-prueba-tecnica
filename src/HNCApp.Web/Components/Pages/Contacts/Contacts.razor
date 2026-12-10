@@ -17,6 +17,10 @@
     </div>
     <div class="d-flex align-items-center gap-2">
         <span class="badge text-bg-light">@_contacts.Count contactos</span>
+        @if (_canImport)
+        {
+            <a class="btn btn-outline-primary" href="contacts/import">Importar contactos</a>
+        }
         @if (_canCreate)
         {
             <a class="btn btn-primary" href="contacts/new">Nuevo contacto</a>
@@ -123,6 +127,7 @@ else
     private List<ContactListItem> _contacts = [];
     private IReadOnlyList<string> _roles = [];
     private bool _canCreate;
+    private bool _canImport;
     private bool _loading = true;
     private string? _error;
     private string? _success;
@@ -132,6 +137,7 @@ else
         var actor = await CurrentUser.GetAsync();
         _roles = actor.Roles;
         _canCreate = ContactAccessPolicy.CanCreate(actor.Roles, ContactType.Client);
+        _canImport = ContactAccessPolicy.CanCreate(actor.Roles, ContactType.Supplier);
 
         await LoadAsync();
     }

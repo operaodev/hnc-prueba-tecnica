@@ -35,6 +35,7 @@ public sealed class ContactsPageTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tbody tr").Count));
 
         Assert.NotNull(cut.Find("a[href='contacts/new']"));
+        Assert.NotNull(cut.Find("a[href='contacts/import']"));
         Assert.Contains("Directorio", cut.Markup);
         Assert.All(cut.FindAll("tbody tr"), row =>
         {
@@ -65,6 +66,7 @@ public sealed class ContactsPageTests : BunitContext
         Assert.Null(supplierRow.QuerySelector("a[href$='/edit']"));
         Assert.Null(supplierRow.QuerySelector("button"));
         Assert.Contains("Solo lectura", supplierRow.TextContent);
+        Assert.Empty(cut.FindAll("a[href='contacts/import']"));
     }
 
     [Fact]

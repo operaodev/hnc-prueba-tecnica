@@ -1,5 +1,6 @@
 using HNCApp.Application;
 using HNCApp.Application.Abstractions;
+using HNCApp.Application.Users;
 using HNCApp.Domain.Users;
 using HNCApp.Infrastructure;
 using HNCApp.Infrastructure.Identity;
@@ -7,7 +8,6 @@ using HNCApp.Infrastructure.Persistence;
 using HNCApp.Infrastructure.Persistence.Seed;
 using HNCApp.Web.Components;
 using HNCApp.Web.Security;
-using HNCApp.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -22,11 +22,11 @@ builder.Services.AddApplication();
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     {
-        options.Password.RequiredLength = 8;
-        options.Password.RequireDigit = true;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireLowercase = true;
-        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredLength = PasswordPolicy.MinLength;
+        options.Password.RequireDigit = PasswordPolicy.RequireDigit;
+        options.Password.RequireUppercase = PasswordPolicy.RequireUppercase;
+        options.Password.RequireLowercase = PasswordPolicy.RequireLowercase;
+        options.Password.RequireNonAlphanumeric = PasswordPolicy.RequireNonAlphanumeric;
         options.User.RequireUniqueEmail = true;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
@@ -57,12 +57,15 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(
         Policies.AdministratorOnly,
         policy => policy.RequireRole(UserRoles.Administrator));
+
+    options.AddPolicy(
+        Policies.ContactsManager,
+        policy => policy.RequireRole(UserRoles.Administrator, UserRoles.Supervisor));
 });
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthenticationStateProvider>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-builder.Services.AddSingleton<PhoneNumberService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys")))
