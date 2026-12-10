@@ -33,7 +33,7 @@ public sealed record ContactDocument
                 if (!Regex.IsMatch(normalized, @"^[A-Z0-9]{9,12}$"))
                 {
                     throw new ContactValidationException(
-                        "El Carnet de Extranjería debe tener entre 9 y 12 caracteres alfanuméricos.");
+                        "El carnet de extranjería debe tener entre 9 y 12 letras o números.");
                 }
 
                 break;

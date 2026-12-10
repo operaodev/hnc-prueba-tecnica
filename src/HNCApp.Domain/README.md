@@ -94,7 +94,7 @@ crear mediante:
 - No implementa persistencia ni UI: solo reglas.
 - No modela áreas, departamentos, sucursales ni jerarquías.
 - No hay registro público, multi-tenant, SSO ni 2FA.
-- La foto se modela como URL; la subida real vive en Web/Infrastructure.
+- La foto se modela como URL; la subida real vive en Application/Infrastructure.
 - No hay búsqueda, paginación ni filtros de contactos.
 - Los nombres aceptan cualquier texto no vacío de hasta 100 caracteres; no se
   restringen letras, números ni símbolos.
@@ -103,7 +103,7 @@ crear mediante:
   legado puede no tener teléfono ni correo, pero no puede quedar así al
   editarlo.
 - El formato de teléfono es una regla simplificada de E.164; la validación real
-  por país vive en Web con libphonenumber.
+  por país vive en Application con `PhoneNumberService` y `libphonenumber`.
 
 ## Tests
 
