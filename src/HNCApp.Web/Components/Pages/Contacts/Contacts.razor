@@ -1,0 +1,199 @@
+@page "/contacts"
+@using ValidationException = HNCApp.Application.Common.Exceptions.ValidationException
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ContactService ContactService
+@inject ICurrentUser CurrentUser
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>Contactos</PageTitle>
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Negocio</p>
+        <h1>Contactos</h1>
+        <p class="text-muted mb-0">Clientes y proveedores de la empresa.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge text-bg-light">@_contacts.Count contactos</span>
+        @if (_canCreate)
+        {
+            <a class="btn btn-primary" href="contacts/new">Nuevo contacto</a>
+        }
+    </div>
+</div>
+
+<AlertMessage Message="@_error" />
+<AlertMessage Type="success" Message="@_success" />
+
+@if (_loading)
+{
+    <p><em>Cargando contactos...</em></p>
+}
+else if (_contacts.Count == 0)
+{
+    <div class="card app-card">
+        <div class="card-body p-5 text-center">
+            <div class="empty-icon">👥</div>
+            <h2 class="h5">Todavía no hay contactos</h2>
+            <p class="text-muted mb-3">Creá el primer cliente o proveedor de la empresa.</p>
+            @if (_canCreate)
+            {
+                <a class="btn btn-primary" href="contacts/new">Nuevo contacto</a>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="card app-card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <span class="section-title">Directorio</span>
+            <span class="badge text-bg-light">@_contacts.Count</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                <tr>
+                    <th>Contacto</th>
+                    <th>Documento</th>
+                    <th>Tipo</th>
+                    <th>Registro</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var contact in _contacts)
+                {
+                    <tr class="contact-row" @onclick="() => Open(contact)">
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <ContactAvatar PhotoUrl="@contact.PhotoUrl"
+                                               Name="@($"{contact.Names} {contact.Surnames}")" />
+                                <div>
+                                    <div class="fw-semibold">@contact.Names @contact.Surnames</div>
+                                    @if (!CanManage(contact))
+                                    {
+                                        <span class="text-muted small">Solo lectura</span>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-muted small">@DocumentLabel(contact.DocumentType)</span>
+                            <div>@contact.DocumentNumber</div>
+                        </td>
+                        <td>
+                            <span class="badge rounded-pill @TypeBadge(contact.Type)">@TypeLabel(contact.Type)</span>
+                        </td>
+                        <td class="text-muted small">
+                            <div>Creado: @(contact.CreatedByName ?? "Sistema")</div>
+                            <div>@FormatDate(contact.CreatedAt)</div>
+                            @if (contact.UpdatedAt is { } updatedAt)
+                            {
+                                <div class="mt-1">Actualizado: @(contact.UpdatedByName ?? "Sistema")</div>
+                                <div>@FormatDate(updatedAt)</div>
+                            }
+                        </td>
+                        <td class="text-end" @onclick:stopPropagation="true">
+                            <div class="d-flex justify-content-end gap-2 flex-nowrap table-actions">
+                                @if (CanManage(contact))
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       href="@($"contacts/{contact.Id}/edit")">
+                                        Editar
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            @onclick="() => Delete(contact)">
+                                        Eliminar
+                                    </button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ContactListItem> _contacts = [];
+    private IReadOnlyList<string> _roles = [];
+    private bool _canCreate;
+    private bool _loading = true;
+    private string? _error;
+    private string? _success;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = await CurrentUser.GetAsync();
+        _roles = actor.Roles;
+        _canCreate = ContactAccessPolicy.CanCreate(actor.Roles, ContactType.Client);
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _contacts = (await ContactService.ListContactsAsync()).ToList();
+        }
+        catch (Exception exception) when (exception is ContactPolicyException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool CanManage(ContactListItem contact)
+        => ContactAccessPolicy.CanEdit(_roles, contact.Type, contact.Type)
+           && ContactAccessPolicy.CanDelete(_roles, contact.Type);
+
+    private void Open(ContactListItem contact)
+        => Navigation.NavigateTo($"contacts/{contact.Id}");
+
+    private async Task Delete(ContactListItem contact)
+    {
+        _error = null;
+        _success = null;
+
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"¿Eliminar a {contact.Names} {contact.Surnames}? Esta acción no se puede deshacer.");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await ContactService.DeleteContactAsync(contact.Id);
+            _success = "Contacto eliminado.";
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is ContactPolicyException or ValidationException)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private static string TypeLabel(ContactType type)
+        => type == ContactType.Client ? "Cliente" : "Proveedor";
+
+    private static string TypeBadge(ContactType type)
+        => type == ContactType.Client ? "text-bg-primary" : "text-bg-warning";
+
+    private static string FormatDate(DateTimeOffset value)
+        => value.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+
+    private static string DocumentLabel(DocumentType type)
+        => type == DocumentType.Dni ? "DNI" : "Carnet de Extranjería";
+}

@@ -2,6 +2,7 @@ using HNCApp.Application.Abstractions;
 using HNCApp.Infrastructure.Persistence;
 using HNCApp.Infrastructure.Persistence.Repositories;
 using HNCApp.Infrastructure.Persistence.Seed;
+using HNCApp.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,9 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IUserAccountStore, UserAccountStore>();
+        services.AddScoped<IContactRepository, ContactRepository>();
+        services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
+        services.AddScoped<IContactPhotoStorage, CloudinaryContactPhotoStorage>();
         services.AddScoped<DbSeeder>();
 
         return services;

@@ -9,6 +9,21 @@ Host Blazor Server, login, autorización y páginas del sistema interno.
 - `/`: inicio autenticado; muestra nombre, email y rol.
 - `/account/password`: cambio de contraseña del usuario autenticado.
 - `/admin/users`: gestión de usuarios, solo política `AdministratorOnly`.
+- `/contacts`: listado de clientes y proveedores.
+- `/contacts/new`: alta de contacto.
+- `/contacts/{id}`: vista de detalle de solo lectura.
+- `/contacts/{id}/edit`: edición de contacto.
+- Las páginas de contactos son interactivas; el empleado solo ve acciones sobre clientes.
+- En el detalle, cada teléfono se muestra como texto y al costado tiene un ícono de
+  WhatsApp que abre `https://wa.me/{número}` en una pestaña nueva.
+- Un clic en la fila abre el detalle de solo lectura; para modificar hay que usar el
+  botón “Editar”. Los botones de la fila no disparan la navegación.
+- Teléfonos: cada fila tiene un selector con todos los países (Perú primero) usando
+  `libphonenumber-csharp`. Se escribe el número local, se valida según el país y se
+  guarda en formato E.164 (`+51...`, `+1...`, etc.). Los nombres de país provienen de
+  `System.Globalization`.
+- El listado muestra quién creó y quién actualizó por última vez, con fecha y hora.
+- La edición muestra un panel de auditoría de solo lectura.
 
 ## Autenticación
 
@@ -28,6 +43,7 @@ y `SignInManager` para escribir la cookie. No convertirlo en interactivo sin red
   formularios interactivos.
 - `Components/Shared/PasswordFields.razor`: campos de contraseña y confirmación, con
   generación automática.
+- `Components/Shared/ContactAvatar.razor`: foto del contacto o iniciales.
 - `wwwroot/js/password-toggle.js`: toggle de contraseña para el login SSR.
 - `Security/PasswordGenerator.cs`: genera una contraseña aleatoria que cumple la
   política de Identity.
@@ -50,6 +66,10 @@ confirmación.
 - `AuthorizeRouteView` redirige a `/login` o `/access-denied`.
 - La página de usuarios tiene la política, pero `UserManagementService` vuelve a validar el rol.
 - El menú “Usuarios” se muestra solo a administradores.
+- El menú “Contactos” se muestra a todos los usuarios autenticados.
+- En contactos, la UI oculta acciones según `ContactAccessPolicy` y `ContactService`
+  vuelve a validar el rol: el empleado administra clientes y solo lee proveedores.
+- Solo Administrador y Supervisor ven el selector para cambiar el tipo de contacto.
 
 ## Sesión y desactivación
 
@@ -64,6 +84,18 @@ confirmación.
 - En `/admin/users`, el administrador puede resetear la contraseña de otro usuario sin pedir la
   actual. La propia cuenta no muestra ese botón: se usa `/account/password`, donde el propietario
   debe informar su contraseña actual.
+
+## Fotos de contactos
+
+- La foto es opcional y se sube a Cloudinary desde el formulario de contacto.
+- Al seleccionar un archivo se muestra la vista previa; la subida ocurre recién
+  al crear o guardar el contacto.
+- Se aceptan JPEG, PNG y WebP de hasta 5 MB.
+- `ContactPhotoService` valida el archivo; `CloudinaryContactPhotoStorage` lo sube y
+  devuelve la URL segura que se guarda en el contacto.
+- La URL no se muestra al usuario; solo la foto y el botón para quitarla.
+- Credenciales por variables de entorno: `Cloudinary__CloudName`,
+  `Cloudinary__ApiKey`, `Cloudinary__ApiSecret` y `Cloudinary__Folder`.
 
 ## Configuración
 
@@ -99,7 +131,8 @@ URLs de `launchSettings.json`:
 ## Tests
 
 `HNCApp.Web.Tests` incluye componentes con bUnit y flujos completos con
-Playwright:
+Playwright. Los tests de contactos cubren listado, alta/edición, borrado,
+avatar y restricciones por rol.
 
 ```powershell
 dotnet test test/HNCApp.Web.Tests/HNCApp.Web.Tests.csproj
@@ -122,6 +155,11 @@ fixture la inicia con `dotnet run` y la detiene al terminar.
 9. Reiniciar la app y confirmar que la sesión del admin sigue activa y el seed no se duplica.
 10. Como admin, resetear la contraseña de un usuario sin pedir la actual.
 11. Como usuario, cambiar la contraseña propia informando la actual.
+12. Como admin, crear un cliente y un proveedor en `/contacts`.
+13. Como empleado, confirmar que puede crear/editar/eliminar clientes y que los
+    proveedores aparecen como “Solo lectura”.
+14. Seleccionar una foto JPEG/PNG/WebP, confirmar la vista previa y guardar para
+    verificar que se sube y queda asociada al contacto.
 
 ## Sin áreas
 

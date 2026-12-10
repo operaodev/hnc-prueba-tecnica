@@ -31,6 +31,10 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-hncapp};Username=${POSTGRES_USER:-hncapp};Password=${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
       Seed__Enabled: ${SEED_ENABLED:-true}
+      Cloudinary__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
+      Cloudinary__ApiKey: ${CLOUDINARY_API_KEY:-}
+      Cloudinary__ApiSecret: ${CLOUDINARY_API_SECRET:-}
+      Cloudinary__Folder: ${CLOUDINARY_FOLDER:-hncapp/contacts}
     ports:
       - "${WEB_PORT:-5121}:8080"
     volumes:

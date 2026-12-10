@@ -1,0 +1,19 @@
+@if (!string.IsNullOrWhiteSpace(PhotoUrl))
+{
+    <img class="contact-photo contact-photo-@Size" src="@PhotoUrl" alt="Foto de @Name" />
+}
+else
+{
+    <UserAvatar Name="@Name" Size="@Size" />
+}
+
+@code {
+    [Parameter]
+    public string? PhotoUrl { get; set; }
+
+    [Parameter]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Size { get; set; } = "sm";
+}
