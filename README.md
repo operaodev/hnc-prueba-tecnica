@@ -87,6 +87,45 @@ ambos usan el puerto `5121`.
 
 Cada capa tiene su propio `README.md` con detalle.
 
+## Deploy en Render
+
+Render no ejecuta `docker-compose.yml`. Ese archivo es para desarrollo local o
+para un servidor con Docker: construye la imagen `web` desde el Dockerfile y
+levanta PostgreSQL como otro servicio.
+
+En Render se crean dos recursos separados:
+
+- un **Web Service** Docker que usa el `Dockerfile`;
+- una base **PostgreSQL** administrada por Render.
+
+La conexión entre ambos se configura con `ConnectionStrings__Default`.
+
+Configuración del servicio Docker:
+
+- **Root Directory**: dejar vacío / `.` (raíz del repositorio).
+- **Dockerfile Path**: `src/HNCApp.Web/Dockerfile`.
+- **Docker Build Context**: raíz del repositorio (`.`) si el dashboard lo pide.
+
+No pongas `src/HNCApp.Web` como Root Directory: el Dockerfile necesita copiar
+`src/HNCApp.Web`, `src/HNCApp.Application`, etc. desde la raíz.
+
+Variables de entorno mínimas:
+
+```text
+ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+ConnectionStrings__Default=Host=<host-interno>;Port=5432;Database=<db>;Username=<user>;Password=<password>
+Seed__Enabled=true
+```
+
+- `Seed__Enabled=true` crea los usuarios de prueba en el primer deploy. Pasalo a
+  `false` cuando ya existan.
+- El puerto lo inyecta Render en `PORT`; el contenedor lo usa automáticamente.
+- Render entrega la URL de PostgreSQL en formato URI; para Npgsql usá la forma
+  `Host=...;Port=...;Database=...;Username=...;Password=...`.
+- Para conservar sesiones entre deploys, montá un disco persistente en
+  `/app/App_Data/keys` o usá otro almacenamiento para Data Protection.
+
 ## CI
 
 El workflow `.github/workflows/ci.yml` corre en:

@@ -23,4 +23,6 @@ ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
 COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "HNCApp.Web.dll"]
+
+# Render inyecta PORT; Docker Compose usa 8080 por defecto.
+ENTRYPOINT ["/bin/sh", "-c", "exec dotnet HNCApp.Web.dll --urls http://0.0.0.0:${PORT:-8080}"]
