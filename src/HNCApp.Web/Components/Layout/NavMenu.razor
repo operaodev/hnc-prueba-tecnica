@@ -17,6 +17,16 @@
             </NavLink>
         </div>
 
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="contacts">
+                        <span class="bi bi-person-lines-fill-nav-menu" aria-hidden="true"></span> Contactos
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
         <AuthorizeView Roles="@UserRoles.Administrator">
             <Authorized>
                 <div class="nav-item px-3">

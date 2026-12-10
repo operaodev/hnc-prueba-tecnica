@@ -242,6 +242,50 @@ h1:focus {
     margin-right: 0.4rem;
 }
 
+.contact-photo {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--hnc-border);
+    background: var(--hnc-bg);
+    flex: 0 0 auto;
+}
+
+.phone-country {
+    flex: 0 0 8.5rem;
+    width: 8.5rem;
+    min-width: 8.5rem;
+    max-width: 8.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.contact-row {
+    cursor: pointer;
+}
+
+.whatsapp-link {
+    color: #25d366;
+    display: inline-flex;
+    align-items: center;
+}
+
+.whatsapp-link:hover {
+    color: #128c7e;
+}
+
+.contact-photo-md {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.contact-photo-lg {
+    width: 5rem;
+    height: 5rem;
+}
+
 .empty-icon {
     width: 4rem;
     height: 4rem;

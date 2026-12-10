@@ -1,0 +1,597 @@
+@page "/contacts/new"
+@page "/contacts/{Id:guid}/edit"
+@using ValidationException = HNCApp.Application.Common.Exceptions.ValidationException
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ContactService ContactService
+@inject ContactPhotoService PhotoService
+@inject PhoneNumberService PhoneNumbers
+@inject ICurrentUser CurrentUser
+@inject NavigationManager Navigation
+
+<PageTitle>@(_isEdit ? "Editar contacto" : "Nuevo contacto")</PageTitle>
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Contactos</p>
+        <h1>@(_isEdit ? "Editar contacto" : "Nuevo contacto")</h1>
+        <p class="text-muted mb-0">
+            @(_isEdit
+                ? "Actualizá los datos del contacto."
+                : "Registrá un cliente o proveedor de la empresa.")
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary" href="contacts">Volver</a>
+</div>
+
+<AlertMessage Message="@_error" />
+<AlertMessage Type="success" Message="@_success" />
+
+@if (_loading)
+{
+    <p><em>Cargando...</em></p>
+}
+else if (_forbidden)
+{
+    <div class="card app-card">
+        <div class="card-body p-5 text-center">
+            <div class="empty-icon">🔒</div>
+            <h2 class="h5">No tenés permiso para gestionar este contacto</h2>
+            <p class="text-muted mb-3">Los proveedores son de solo lectura para tu rol.</p>
+            <a class="btn btn-primary" href="contacts">Volver al directorio</a>
+        </div>
+    </div>
+}
+else if (_notFound)
+{
+    <div class="card app-card">
+        <div class="card-body p-5 text-center">
+            <div class="empty-icon">🔍</div>
+            <h2 class="h5">El contacto no existe</h2>
+            <p class="text-muted mb-3">Puede que haya sido eliminado.</p>
+            <a class="btn btn-primary" href="contacts">Volver al directorio</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card app-card">
+                <div class="card-body p-4">
+                    <EditForm Model="_form" OnValidSubmit="Save">
+                        <DataAnnotationsValidator />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="contact-names">Nombres</label>
+                                <InputText id="contact-names" class="form-control" maxlength="100"
+                                           autocomplete="off" @bind-Value="_form.Names" />
+                                <ValidationMessage For="() => _form.Names" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="contact-surnames">Apellidos</label>
+                                <InputText id="contact-surnames" class="form-control" maxlength="100"
+                                           autocomplete="off" @bind-Value="_form.Surnames" />
+                                <ValidationMessage For="() => _form.Surnames" />
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label" for="contact-document-type">Tipo de documento</label>
+                                <InputSelect id="contact-document-type" class="form-select"
+                                             @bind-Value="_form.DocumentType">
+                                    <option value="@DocumentType.Dni">DNI</option>
+                                    <option value="@DocumentType.ForeignerCard">Carnet de Extranjería</option>
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label" for="contact-document-number">Número de documento</label>
+                                <InputText id="contact-document-number" class="form-control"
+                                           maxlength="@(_form.DocumentType == DocumentType.Dni ? 8 : 12)"
+                                           inputmode="@(_form.DocumentType == DocumentType.Dni ? "numeric" : "text")"
+                                           autocomplete="off"
+                                           @bind-Value="_form.DocumentNumber" />
+                                <ValidationMessage For="() => _form.DocumentNumber" />
+                            </div>
+
+                            @if (_canChangeType)
+                            {
+                                <div class="col-md-6">
+                                    <label class="form-label" for="contact-type">Tipo de contacto</label>
+                                    <InputSelect id="contact-type" class="form-select" @bind-Value="_form.Type">
+                                        @foreach (var type in _allowedTypes)
+                                        {
+                                            <option value="@type">@TypeLabel(type)</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="col-md-6">
+                                    <label class="form-label">Tipo de contacto</label>
+                                    <div class="form-control-plaintext">@TypeLabel(ContactType.Client)</div>
+                                </div>
+                            }
+
+                            <div class="col-12">
+                                <h2 class="section-title mb-2">Teléfonos</h2>
+                                <p class="text-muted small mb-2">
+                                    Opcional. El contacto debe tener al menos un teléfono o un correo.
+                                    Elegí el país y escribí el número local; se guarda en formato
+                                    internacional.
+                                </p>
+                                @for (var i = 0; i < _form.Phones.Count; i++)
+                                {
+                                    var index = i;
+                                    <div class="d-flex gap-2 mb-2">
+                                        <select id="@($"phone-country-{index}")"
+                                                class="form-select phone-country"
+                                                value="@_form.Phones[index].Region"
+                                                @onchange="args => SetPhoneCountry(index, args)">
+                                            @foreach (var country in PhoneNumbers.Countries)
+                                            {
+                                                <option value="@country.Region">
+                                                    @country.Name (+@country.DialCode)
+                                                </option>
+                                            }
+                                        </select>
+                                        <InputText id="@($"phone-{index}")" class="form-control"
+                                                   placeholder="@PhonePlaceholder(index)"
+                                                   maxlength="20" inputmode="tel" autocomplete="off"
+                                                   @bind-Value="_form.Phones[index].Number" />
+                                        <button type="button" class="btn btn-outline-danger flex-shrink-0"
+                                                @onclick="() => RemovePhone(index)">
+                                            Quitar
+                                        </button>
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        @onclick="AddPhone">
+                                    Agregar teléfono
+                                </button>
+                            </div>
+
+                            <div class="col-12">
+                                <h2 class="section-title mb-2">Correos</h2>
+                                <p class="text-muted small mb-2">
+                                    Opcional. El contacto debe tener al menos un teléfono o un correo.
+                                </p>
+                                @for (var i = 0; i < _form.Emails.Count; i++)
+                                {
+                                    var index = i;
+                                    <div class="input-group mb-2">
+                                        <InputText id="@($"email-{index}")" class="form-control" type="email"
+                                                   placeholder="contacto@example.com"
+                                                   maxlength="254" autocomplete="email"
+                                                   @bind-Value="_form.Emails[index]" />
+                                        <button type="button" class="btn btn-outline-danger"
+                                                @onclick="() => RemoveEmail(index)">
+                                            Quitar
+                                        </button>
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        @onclick="AddEmail">
+                                    Agregar correo
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@_saving">
+                                @(_isEdit ? "Guardar cambios" : "Crear contacto")
+                            </button>
+                            <a class="btn btn-outline-secondary" href="contacts">Cancelar</a>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card app-card">
+                <div class="card-body p-4">
+                    <h2 class="section-title mb-3">Foto</h2>
+
+                    <div class="d-flex justify-content-center mb-3">
+                        <ContactAvatar PhotoUrl="@PreviewUrl"
+                                       Name="@($"{_form.Names} {_form.Surnames}".Trim())"
+                                       Size="lg" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="photo-file">Subir imagen</label>
+                        <InputFile id="photo-file" class="form-control"
+                                   accept="image/jpeg,image/png,image/webp"
+                                   OnChange="SelectPhoto" />
+                        <div class="form-text">
+                            JPEG, PNG o WebP. Máximo 5 MB. La foto se sube al guardar el contacto.
+                        </div>
+                    </div>
+
+                    @if (PreviewUrl is not null)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                @onclick="ClearPhoto">
+                            Quitar foto
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (_details is not null)
+            {
+                <div class="card app-card mt-4">
+                    <div class="card-body p-4">
+                        <h2 class="section-title mb-3">Auditoría</h2>
+                        <p class="small text-muted mb-1">
+                            Creado por <strong>@(_details.CreatedByName ?? "Sistema")</strong>
+                        </p>
+                        <p class="small text-muted mb-1">@FormatDate(_details.CreatedAt)</p>
+
+                        @if (_details.UpdatedAt is { } updatedAt)
+                        {
+                            <hr />
+                            <p class="small text-muted mb-1">
+                                Actualizado por <strong>@(_details.UpdatedByName ?? "Sistema")</strong>
+                            </p>
+                            <p class="small text-muted mb-0">@FormatDate(updatedAt)</p>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private ContactFormModel _form = NewForm();
+    private ContactDetails? _details;
+    private IReadOnlyList<string> _roles = [];
+    private IReadOnlyList<ContactType> _allowedTypes = [ContactType.Client];
+    private bool _isEdit;
+    private bool _canChangeType;
+    private bool _loading = true;
+    private bool _forbidden;
+    private bool _notFound;
+    private bool _saving;
+    private PendingPhoto? _pendingPhoto;
+    private string? _error;
+    private string? _success;
+
+    private string? PreviewUrl => _pendingPhoto?.DataUrl ?? _form.PhotoUrl;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = await CurrentUser.GetAsync();
+        _roles = actor.Roles;
+        _canChangeType = ContactAccessPolicy.CanChangeType(actor.Roles);
+
+        _allowedTypes = _canChangeType
+            ? [ContactType.Client, ContactType.Supplier]
+            : [ContactType.Client];
+
+        if (Id is { } id)
+        {
+            _isEdit = true;
+
+            var contact = await ContactService.GetContactByIdAsync(id);
+            if (contact is null)
+            {
+                _notFound = true;
+                _loading = false;
+                return;
+            }
+
+            if (!ContactAccessPolicy.CanEdit(actor.Roles, contact.Type, contact.Type))
+            {
+                _forbidden = true;
+                _loading = false;
+                return;
+            }
+
+            _details = contact;
+            _form = new ContactFormModel
+            {
+                Names = contact.Names,
+                Surnames = contact.Surnames,
+                DocumentType = contact.DocumentType,
+                DocumentNumber = contact.DocumentNumber,
+                Phones = contact.Phones.Count == 0
+                    ? [new PhoneInput()]
+                    : contact.Phones.Select(ParsePhone).ToList(),
+                Emails = contact.Emails.Count == 0 ? [string.Empty] : contact.Emails.ToList(),
+                PhotoUrl = contact.PhotoUrl,
+                Type = contact.Type
+            };
+        }
+        else
+        {
+            if (!ContactAccessPolicy.CanCreate(actor.Roles, ContactType.Client))
+            {
+                _forbidden = true;
+                _loading = false;
+                return;
+            }
+
+            _form.Type = ContactType.Client;
+        }
+
+        _loading = false;
+    }
+
+    private async Task Save()
+    {
+        _error = null;
+        _success = null;
+        _saving = true;
+
+        try
+        {
+            if (!TryBuildDocument(out var document, out var documentError))
+            {
+                _error = documentError;
+                return;
+            }
+
+            if (!TryBuildPhones(_form.Phones, out var phones, out var phoneError))
+            {
+                _error = phoneError;
+                return;
+            }
+
+            if (_pendingPhoto is not null && !await TryUploadPhotoAsync())
+            {
+                return;
+            }
+
+            _form.DocumentType = document!.Type;
+            _form.DocumentNumber = document.Number;
+
+            if (_isEdit)
+            {
+                await ContactService.UpdateContactAsync(Id!.Value, new UpdateContactRequest
+                {
+                    Names = _form.Names,
+                    Surnames = _form.Surnames,
+                    DocumentType = _form.DocumentType,
+                    DocumentNumber = _form.DocumentNumber,
+                    Phones = phones,
+                    Emails = _form.Emails,
+                    PhotoUrl = _form.PhotoUrl,
+                    Type = _form.Type
+                });
+
+                _success = "Contacto actualizado.";
+                _details = await ContactService.GetContactByIdAsync(Id.Value);
+            }
+            else
+            {
+                await ContactService.CreateContactAsync(new CreateContactRequest
+                {
+                    Names = _form.Names,
+                    Surnames = _form.Surnames,
+                    DocumentType = _form.DocumentType,
+                    DocumentNumber = _form.DocumentNumber,
+                    Phones = phones,
+                    Emails = _form.Emails,
+                    PhotoUrl = _form.PhotoUrl,
+                    Type = _form.Type
+                });
+
+                Navigation.NavigateTo("/contacts");
+            }
+        }
+        catch (Exception exception)
+            when (exception is ContactPolicyException or ContactValidationException or ValidationException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task<bool> TryUploadPhotoAsync()
+    {
+        var pending = _pendingPhoto!;
+
+        try
+        {
+            using var stream = new MemoryStream(pending.Content);
+
+            _form.PhotoUrl = await PhotoService.UploadPhotoAsync(new UploadContactPhotoRequest
+            {
+                Content = stream,
+                FileName = pending.FileName,
+                ContentType = pending.ContentType,
+                Length = pending.Content.Length
+            });
+
+            _pendingPhoto = null;
+            return true;
+        }
+        catch (Exception exception)
+            when (exception is ContactPolicyException or ValidationException or InvalidOperationException)
+        {
+            _error = exception.Message;
+            return false;
+        }
+    }
+
+    private static readonly HashSet<string> AllowedPhotoTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    };
+
+    private async Task SelectPhoto(InputFileChangeEventArgs args)
+    {
+        _error = null;
+        _success = null;
+
+        var file = args.File;
+
+        if (file.Size > ContactPhotoService.MaxFileSizeBytes)
+        {
+            _error = "La foto no puede superar los 5 MB.";
+            return;
+        }
+
+        if (!AllowedPhotoTypes.Contains(file.ContentType))
+        {
+            _error = "La foto debe ser JPEG, PNG o WebP.";
+            return;
+        }
+
+        if (file.Size == 0)
+        {
+            _error = "El archivo de la foto está vacío.";
+            return;
+        }
+
+        using var memory = new MemoryStream();
+
+        await using (var stream = file.OpenReadStream(ContactPhotoService.MaxFileSizeBytes))
+        {
+            await stream.CopyToAsync(memory);
+        }
+
+        var content = memory.ToArray();
+
+        _pendingPhoto = new PendingPhoto(
+            content,
+            file.Name,
+            file.ContentType,
+            $"data:{file.ContentType};base64,{Convert.ToBase64String(content)}");
+    }
+
+    private void ClearPhoto()
+    {
+        _pendingPhoto = null;
+        _form.PhotoUrl = null;
+    }
+
+    private void AddPhone() => _form.Phones.Add(new PhoneInput());
+
+    private void SetPhoneCountry(int index, ChangeEventArgs args)
+    {
+        var region = args.Value?.ToString();
+        _form.Phones[index].Region = string.IsNullOrWhiteSpace(region)
+            ? PhoneNumberService.DefaultRegion
+            : region;
+    }
+
+    private string PhonePlaceholder(int index)
+        => PhoneNumbers.GetNationalPlaceholder(_form.Phones[index].Region);
+
+    private PhoneInput ParsePhone(string value)
+    {
+        var (region, number) = PhoneNumbers.Split(value);
+        return new PhoneInput { Region = region, Number = number };
+    }
+
+    private bool TryBuildDocument(out ContactDocument? document, out string? error)
+    {
+        try
+        {
+            document = ContactDocument.Create(_form.DocumentType, _form.DocumentNumber);
+            error = null;
+            return true;
+        }
+        catch (ContactValidationException exception)
+        {
+            document = null;
+            error = exception.Message;
+            return false;
+        }
+    }
+
+    private bool TryBuildPhones(
+        IReadOnlyList<PhoneInput> inputs,
+        out List<string> phones,
+        out string? error)
+    {
+        phones = [];
+        error = null;
+
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            var input = inputs[i];
+            var raw = input.Number?.Trim() ?? string.Empty;
+
+            if (raw.Length == 0)
+            {
+                continue;
+            }
+
+            if (!PhoneNumbers.TryNormalize(input.Region, raw, out var e164, out var rowError))
+            {
+                error = $"Teléfono {i + 1}: {rowError}";
+                return false;
+            }
+
+            phones.Add(e164);
+        }
+
+        return true;
+    }
+
+    private void RemovePhone(int index) => _form.Phones.RemoveAt(index);
+
+    private void AddEmail() => _form.Emails.Add(string.Empty);
+
+    private void RemoveEmail(int index) => _form.Emails.RemoveAt(index);
+
+    private static string TypeLabel(ContactType type)
+        => type == ContactType.Client ? "Cliente" : "Proveedor";
+
+    private static string FormatDate(DateTimeOffset value)
+        => value.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+
+    private static ContactFormModel NewForm() => new()
+    {
+        Phones = [new PhoneInput()],
+        Emails = [string.Empty]
+    };
+
+    private sealed record PendingPhoto(byte[] Content, string FileName, string ContentType, string DataUrl);
+
+    public sealed class ContactFormModel
+    {
+        [Required(ErrorMessage = "Los nombres son obligatorios.")]
+        [StringLength(100, ErrorMessage = "Los nombres no pueden superar los 100 caracteres.")]
+        public string Names { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Los apellidos son obligatorios.")]
+        [StringLength(100, ErrorMessage = "Los apellidos no pueden superar los 100 caracteres.")]
+        public string Surnames { get; set; } = string.Empty;
+
+        public DocumentType DocumentType { get; set; } = DocumentType.Dni;
+
+        [Required(ErrorMessage = "El número de documento es obligatorio.")]
+        [StringLength(12, ErrorMessage = "El documento no puede superar los 12 caracteres.")]
+        public string DocumentNumber { get; set; } = string.Empty;
+
+        public List<PhoneInput> Phones { get; set; } = [new PhoneInput()];
+
+        public List<string> Emails { get; set; } = [string.Empty];
+
+        public string? PhotoUrl { get; set; }
+
+        public ContactType Type { get; set; } = ContactType.Client;
+    }
+
+    public sealed class PhoneInput
+    {
+        public string Region { get; set; } = PhoneNumberService.DefaultRegion;
+
+        public string Number { get; set; } = string.Empty;
+    }
+}
