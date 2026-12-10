@@ -4,7 +4,6 @@ using HNCApp.Application.Contacts;
 using HNCApp.Domain.Contacts;
 using HNCApp.Domain.Users;
 using HNCApp.Web.Components.Pages.Contacts;
-using HNCApp.Web.Services;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -382,7 +381,7 @@ public sealed class ContactFormTests : BunitContext
         cut.Find("form").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains(
-            "El Carnet de Extranjería debe tener entre 9 y 12 caracteres alfanuméricos.",
+            "El carnet de extranjería debe tener entre 9 y 12 letras o números.",
             cut.Markup));
         Assert.Empty(_repository.Contacts);
     }
@@ -471,7 +470,7 @@ public sealed class ContactFormTests : BunitContext
         input.UploadFiles(InputFileContent.CreateFromText(string.Empty, "vacia.png", null, "image/png"));
 
         cut.WaitForAssertion(() =>
-            Assert.Contains("El archivo de la foto está vacío.", cut.Markup));
+            Assert.Contains("La foto está vacía.", cut.Markup));
         Assert.Equal(0, _photoStorage.CallCount);
     }
 

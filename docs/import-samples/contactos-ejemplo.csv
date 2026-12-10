@@ -1,0 +1,10 @@
+﻿Nombres,Apellidos,TipoDocumento,NumeroDocumento,Telefonos,Correos,Tipo
+Ana,Pérez,DNI,12345678,+51987654321;+12025550123,ana@example.com;otra@example.com,Cliente
+Luis,Torres,Carnet de Extranjería,AB1234567,+51912345678,luis@example.com,Proveedor
+María,Gómez,dni,87654321,"+51955555555,+12025550123","maria@example.com,maria2@example.com",Cliente
+,,DNI,44444444,+51944444444,sin-nombre@example.com,Cliente
+Pedro,Rojas,DNI,1234,+51922222222,pedro@example.com,Cliente
+Lucía,Flores,DNI,55555555,,,Cliente
+Carlos,Vega,DNI,66666666,+51966666666,carlos@example.com,Otro
+Rosa,Silva,DNI,77777777,+51977777777,no-es-email,Cliente
+Ana,Pérez,DNI,12345678,+51987654321,ana@example.com,Cliente

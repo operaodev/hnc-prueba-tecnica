@@ -28,4 +28,13 @@
     <ProjectReference Include="..\..\src\HNCApp.Web\HNCApp.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\docs\import-samples\contactos-ejemplo.csv"
+          Link="Fixtures\contactos-ejemplo.csv"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\import-samples\contactos-ejemplo.xlsx"
+          Link="Fixtures\contactos-ejemplo.xlsx"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

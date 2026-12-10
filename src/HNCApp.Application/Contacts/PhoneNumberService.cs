@@ -1,7 +1,7 @@
 using System.Globalization;
 using PhoneNumbers;
 
-namespace HNCApp.Web.Services;
+namespace HNCApp.Application.Contacts;
 
 public sealed class PhoneNumberService
 {

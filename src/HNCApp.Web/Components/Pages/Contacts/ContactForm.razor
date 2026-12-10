@@ -424,13 +424,6 @@ else
         }
     }
 
-    private static readonly HashSet<string> AllowedPhotoTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg",
-        "image/png",
-        "image/webp"
-    };
-
     private async Task SelectPhoto(InputFileChangeEventArgs args)
     {
         _error = null;
@@ -438,21 +431,13 @@ else
 
         var file = args.File;
 
-        if (file.Size > ContactPhotoService.MaxFileSizeBytes)
+        if (!ContactPhotoService.TryValidatePhoto(
+                file.Name,
+                file.ContentType,
+                file.Size,
+                out var photoError))
         {
-            _error = "La foto no puede superar los 5 MB.";
-            return;
-        }
-
-        if (!AllowedPhotoTypes.Contains(file.ContentType))
-        {
-            _error = "La foto debe ser JPEG, PNG o WebP.";
-            return;
-        }
-
-        if (file.Size == 0)
-        {
-            _error = "El archivo de la foto está vacío.";
+            _error = photoError;
             return;
         }
 

@@ -18,13 +18,13 @@ public sealed record PhoneNumber
         if (!Regex.IsMatch(normalized, @"^\+[1-9]\d{6,14}$"))
         {
             throw new ContactValidationException(
-                "El teléfono debe tener formato internacional E.164, por ejemplo +51987654321.");
+                "El teléfono debe incluir el código del país. Por ejemplo: +51 987 654 321.");
         }
 
         if (normalized.StartsWith("+51", StringComparison.Ordinal) && normalized.Length != 12)
         {
             throw new ContactValidationException(
-                "Un teléfono de Perú debe tener el código +51 y 9 dígitos.");
+                "Para Perú, ingresá un celular de 9 dígitos.");
         }
 
         return new PhoneNumber(normalized);

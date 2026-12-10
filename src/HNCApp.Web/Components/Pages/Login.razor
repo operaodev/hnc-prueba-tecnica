@@ -2,7 +2,7 @@
 @attribute [AllowAnonymous]
 @layout LoginLayout
 @inject SignInManager<ApplicationUser> SignInManager
-@inject IUserAccountStore UserStore
+@inject AuthenticationService AuthService
 @inject NavigationManager Navigation
 
 <PageTitle>Ingresar</PageTitle>
@@ -86,8 +86,8 @@
         _error = null;
         var input = Input ?? new LoginInput();
 
-        var account = await UserStore.FindByUserNameAsync(input.Email.Trim());
-        if (account is null || !account.IsActive)
+        var account = await AuthService.FindActiveByEmailAsync(input.Email);
+        if (account is null)
         {
             _error = "Usuario o contraseña incorrectos.";
             return;

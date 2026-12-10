@@ -1,0 +1,678 @@
+@page "/contacts/import"
+@using System.IO
+@using ValidationException = HNCApp.Application.Common.Exceptions.ValidationException
+@attribute [Authorize(Policy = Policies.ContactsManager)]
+@rendermode InteractiveServer
+@inject ContactImportService ImportService
+
+<PageTitle>Importar contactos</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Importar contactos</h1>
+        <p class="text-muted mb-0">
+            Cargá tu lista de clientes y proveedores desde Excel o CSV.
+            Revisá los datos y agregalos cuando estén listos.
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary" href="contacts">Volver</a>
+</div>
+
+<AlertMessage Message="@_error" />
+<AlertMessage Type="success" Message="@_success" />
+
+<div class="card app-card import-upload">
+    <div class="card-body">
+        <h2 class="section-title mb-1">Subí tu planilla</h2>
+        <p class="text-muted mb-3">
+            La primera fila debe tener los encabezados de tus contactos.
+        </p>
+
+        <div class="file-picker">
+            <InputFile id="import-file" accept=".csv,.xlsx" OnChange="SelectFile" />
+            <label class="btn btn-outline-primary" for="import-file">
+                @(_fileName is null ? "Elegir archivo" : "Cambiar archivo")
+            </label>
+            <span class="file-name">@(_fileName ?? "Excel (.xlsx) o CSV")</span>
+        </div>
+
+        <button type="button" class="btn btn-primary mt-3"
+                disabled="@(_file is null || _analyzing)"
+                @onclick="Analyze">
+            @(_analyzing ? "Revisando..." : "Revisar contactos")
+        </button>
+
+        <details class="import-help mt-3">
+            <summary>¿Qué columnas necesita la planilla?</summary>
+            <p class="mb-1">
+                Nombres, Apellidos, Tipo de documento, Número de documento,
+                Teléfonos, Correos y Tipo.
+            </p>
+            <p class="mb-1">
+                En Teléfonos y Correos podés poner varios valores separados por punto y coma.
+            </p>
+            <p class="mb-0">
+                Si tu lista está en Google Sheets, descargala como CSV y subila acá.
+            </p>
+        </details>
+    </div>
+</div>
+
+@if (_rows is not null)
+{
+    @if (_rows.Count == 0)
+    {
+        <div class="card app-card mt-4">
+            <div class="card-body text-center py-5">
+                <p class="fw-semibold mb-1">No encontramos contactos en la planilla</p>
+                <p class="text-muted mb-0">
+                    Revisá que la primera hoja tenga datos y volvé a intentarlo.
+                </p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card app-card import-summary mt-4">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex flex-wrap gap-4">
+                    <div class="import-stat">
+                        <span class="import-stat-value">@_rows.Count</span>
+                        <span class="import-stat-label">en total</span>
+                    </div>
+                    <div class="import-stat">
+                        <span class="import-stat-value text-success">@_validCount</span>
+                        <span class="import-stat-label">listos</span>
+                    </div>
+                    <div class="import-stat">
+                        <span class="import-stat-value import-stat-warning">@_incompleteCount</span>
+                        <span class="import-stat-label">para revisar</span>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary"
+                        disabled="@(_validCount == 0 || _adding || _addingAll)"
+                        @onclick="AddAllAsync">
+                    Agregar los listos (@_validCount)
+                </button>
+            </div>
+        </div>
+
+        @if (_validating)
+        {
+            <p class="text-muted small mt-2 mb-0">Actualizando...</p>
+        }
+
+        @foreach (var row in _rows)
+        {
+            <div class="card app-card import-row mt-4" @key="row.RowNumber">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="import-row-number">Fila @row.DisplayNumber</span>
+                            <span class="import-row-name">@row.DisplayName</span>
+                            <span class="badge rounded-pill @StatusBadge(row.Validation.Status)">
+                                @StatusLabel(row.Validation.Status)
+                            </span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                disabled="@(row.Validation.Status != ContactImportStatus.Valid || row.PhotoError is not null || _adding || _addingAll)"
+                                @onclick="() => AddRowAsync(row)">
+                            Agregar
+                        </button>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-names")">Nombres</label>
+                            <input id="@($"row-{row.DisplayNumber}-names")"
+                                   class="form-control"
+                                   value="@row.Names"
+                                   @onchange="args => UpdateAsync(row, r => r.Names = Value(args))" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-surnames")">Apellidos</label>
+                            <input id="@($"row-{row.DisplayNumber}-surnames")"
+                                   class="form-control"
+                                   value="@row.Surnames"
+                                   @onchange="args => UpdateAsync(row, r => r.Surnames = Value(args))" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-document-type")">
+                                Tipo de documento
+                            </label>
+                            <select id="@($"row-{row.DisplayNumber}-document-type")"
+                                    class="form-select"
+                                    @onchange="args => UpdateAsync(row, r => r.DocumentType = Value(args))">
+                                <option value="" selected="@(string.IsNullOrWhiteSpace(row.DocumentType))">
+                                    Elegí una opción
+                                </option>
+                                <option value="DNI" selected="@(row.DocumentType == "DNI")">DNI</option>
+                                <option value="CE" selected="@(row.DocumentType == "CE")">
+                                    Carnet de extranjería
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-document-number")">
+                                Número de documento
+                            </label>
+                            <input id="@($"row-{row.DisplayNumber}-document-number")"
+                                   class="form-control"
+                                   value="@row.DocumentNumber"
+                                   @onchange="args => UpdateAsync(row, r => r.DocumentNumber = Value(args))" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-type")">
+                                Tipo de contacto
+                            </label>
+                            <select id="@($"row-{row.DisplayNumber}-type")"
+                                    class="form-select"
+                                    @onchange="args => UpdateAsync(row, r => r.Type = Value(args))">
+                                <option value="" selected="@(string.IsNullOrWhiteSpace(row.Type))">
+                                    Elegí una opción
+                                </option>
+                                <option value="Cliente" selected="@(row.Type == "Cliente")">Cliente</option>
+                                <option value="Proveedor" selected="@(row.Type == "Proveedor")">Proveedor</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-phones")">Teléfonos</label>
+                            <input id="@($"row-{row.DisplayNumber}-phones")"
+                                   class="form-control"
+                                   placeholder="+51 987 654 321"
+                                   value="@row.Phones"
+                                   @onchange="args => UpdateAsync(row, r => r.Phones = Value(args))" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-emails")">Correos</label>
+                            <input id="@($"row-{row.DisplayNumber}-emails")"
+                                   class="form-control"
+                                   placeholder="nombre@correo.com"
+                                   value="@row.Emails"
+                                   @onchange="args => UpdateAsync(row, r => r.Emails = Value(args))" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label" for="@($"row-{row.DisplayNumber}-photo")">
+                                Foto <span class="text-muted fw-normal">(opcional)</span>
+                            </label>
+                            <div class="file-picker">
+                                <ContactAvatar PhotoUrl="@row.PhotoPreviewUrl"
+                                               Name="@row.DisplayName"
+                                               Size="sm" />
+                                <InputFile id="@($"row-{row.DisplayNumber}-photo")"
+                                           accept="image/jpeg,image/png,image/webp"
+                                           OnChange="args => SelectPhotoAsync(row, args)" />
+                                <label class="btn btn-sm btn-outline-secondary"
+                                       for="@($"row-{row.DisplayNumber}-photo")">
+                                    @(row.PhotoContent is null ? "Elegir foto" : "Cambiar foto")
+                                </label>
+                                <span class="file-name">
+                                    @(row.PhotoFileName ?? "JPG, PNG o WebP hasta 5 MB")
+                                </span>
+                                @if (row.PhotoPreviewUrl is not null)
+                                {
+                                    <button type="button" class="btn btn-sm btn-link text-danger px-0"
+                                            @onclick="() => ClearPhoto(row)">
+                                        Quitar
+                                    </button>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(row.PhotoError))
+                            {
+                                <p class="import-field-error mb-0">@row.PhotoError</p>
+                            }
+                        </div>
+                    </div>
+
+                    @if (row.Validation.Errors.Count > 0)
+                    {
+                        <div class="import-errors" role="alert">
+                            <p class="import-errors-title">Revisá estos datos</p>
+                            <ul class="mb-0">
+                                @foreach (var error in row.Validation.Errors)
+                                {
+                                    <li>@error</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    private IBrowserFile? _file;
+    private string? _fileName;
+    private List<EditableRow>? _rows;
+    private string? _error;
+    private string? _success;
+    private bool _analyzing;
+    private bool _validating;
+    private bool _adding;
+    private bool _addingAll;
+    private int _validationVersion;
+
+    private int _validCount => _rows?.Count(row => row.Validation.Status == ContactImportStatus.Valid) ?? 0;
+
+    private int _incompleteCount => _rows?.Count(row => row.Validation.Status == ContactImportStatus.Incomplete) ?? 0;
+
+    private void SelectFile(InputFileChangeEventArgs args)
+    {
+        _error = null;
+        _success = null;
+        _rows = null;
+        _file = null;
+        _fileName = args.File.Name;
+
+        try
+        {
+            ContactImportService.EnsureFileIsAllowed(args.File.Name, args.File.Size);
+            _file = args.File;
+        }
+        catch (ValidationException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private async Task Analyze()
+    {
+        if (_file is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+        _analyzing = true;
+
+        try
+        {
+            await using var stream = _file.OpenReadStream(ContactImportService.MaxFileSizeBytes);
+            var preview = await ImportService.PreviewFileAsync(stream, _file.Name, _file.Size);
+            _rows = preview
+                .Select((row, index) => new EditableRow(row.Raw, row.Validated, index + 1))
+                .ToList();
+        }
+        catch (Exception exception)
+            when (exception is ValidationException
+                  or InvalidOperationException
+                  or IOException
+                  or NotSupportedException)
+        {
+            _error = exception.Message;
+            _rows = null;
+        }
+        finally
+        {
+            _analyzing = false;
+        }
+    }
+
+    private async Task UpdateAsync(EditableRow row, Action<EditableRow> update)
+    {
+        if (_rows is null)
+        {
+            return;
+        }
+
+        update(row);
+
+        await RevalidateRowsAsync();
+    }
+
+    private async Task RevalidateRowsAsync()
+    {
+        if (_rows is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var version = ++_validationVersion;
+        _validating = true;
+
+        try
+        {
+            var rawRows = _rows.Select(editable => editable.ToRaw()).ToList();
+            var validatedRows = await ImportService.ValidateAsync(rawRows);
+
+            if (version != _validationVersion || _rows.Count != validatedRows.Count)
+            {
+                return;
+            }
+
+            for (var index = 0; index < _rows.Count; index++)
+            {
+                _rows[index].Validation = validatedRows[index];
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            if (version == _validationVersion)
+            {
+                _validating = false;
+            }
+        }
+    }
+
+    private async Task SelectPhotoAsync(EditableRow row, InputFileChangeEventArgs args)
+    {
+        row.PhotoError = null;
+        var file = args.File;
+
+        if (!ContactPhotoService.TryValidatePhoto(
+                file.Name,
+                file.ContentType,
+                file.Size,
+                out var photoError))
+        {
+            row.PhotoError = photoError;
+            return;
+        }
+
+        using var memory = new MemoryStream();
+
+        await using (var stream = file.OpenReadStream(ContactPhotoService.MaxFileSizeBytes))
+        {
+            await stream.CopyToAsync(memory);
+        }
+
+        row.PhotoContent = memory.ToArray();
+        row.PhotoFileName = file.Name;
+        row.PhotoContentType = file.ContentType;
+        row.PhotoPreviewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(row.PhotoContent)}";
+    }
+
+    private static void ClearPhoto(EditableRow row)
+    {
+        row.PhotoContent = null;
+        row.PhotoFileName = null;
+        row.PhotoContentType = null;
+        row.PhotoPreviewUrl = null;
+        row.PhotoError = null;
+    }
+
+    private async Task AddRowAsync(EditableRow row)
+    {
+        if (_rows is null
+            || row.Validation.Status != ContactImportStatus.Valid
+            || row.PhotoError is not null
+            || _adding
+            || _addingAll)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+        _adding = true;
+
+        try
+        {
+            await AddRowCoreAsync(row);
+            _rows.Remove(row);
+            _success = "Contacto agregado.";
+
+            if (_rows.Count == 0)
+            {
+                _rows = null;
+                _success = "No quedan contactos pendientes.";
+            }
+            else
+            {
+                await RevalidateRowsAsync();
+            }
+        }
+        catch (Exception exception)
+            when (exception is ValidationException
+                  or ContactPolicyException
+                  or ContactValidationException
+                  or InvalidOperationException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _adding = false;
+        }
+    }
+
+    private async Task AddAllAsync()
+    {
+        if (_rows is null || _adding || _addingAll)
+        {
+            return;
+        }
+
+        var targets = _rows
+            .Where(row => row.Validation.Status == ContactImportStatus.Valid && row.PhotoError is null)
+            .ToList();
+
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        _error = null;
+        _success = null;
+        _addingAll = true;
+
+        var displayNumbers = targets.ToDictionary(row => row.RowNumber, row => row.DisplayNumber);
+        var photoStreams = new List<MemoryStream>();
+
+        try
+        {
+            var items = new List<ContactImportAddItem>(targets.Count);
+
+            foreach (var row in targets)
+            {
+                UploadContactPhotoRequest? photo = null;
+
+                if (row.PhotoContent is not null)
+                {
+                    var stream = new MemoryStream(row.PhotoContent);
+                    photoStreams.Add(stream);
+                    photo = new UploadContactPhotoRequest
+                    {
+                        Content = stream,
+                        FileName = row.PhotoFileName!,
+                        ContentType = row.PhotoContentType!,
+                        Length = row.PhotoContent.Length
+                    };
+                }
+
+                items.Add(new ContactImportAddItem(row.Validation, photo));
+            }
+
+            var result = await ImportService.AddAllAsync(items);
+
+            foreach (var rowNumber in result.AddedRowNumbers)
+            {
+                _rows.RemoveAll(row => row.RowNumber == rowNumber);
+            }
+
+            _success = result.AddedCount == 1
+                ? "Se agregó 1 contacto."
+                : $"Se agregaron {result.AddedCount} contactos.";
+
+            if (result.Errors.Count > 0)
+            {
+                _error = string.Join(
+                    " ",
+                    result.Errors.Select(error =>
+                        $"Fila {displayNumbers.GetValueOrDefault(error.RowNumber)}: {error.Message}"));
+            }
+
+            if (_rows.Count == 0)
+            {
+                _rows = null;
+                _success += " No quedan contactos pendientes.";
+            }
+            else
+            {
+                await RevalidateRowsAsync();
+            }
+        }
+        catch (Exception exception)
+            when (exception is ValidationException
+                  or ContactPolicyException
+                  or ContactValidationException
+                  or InvalidOperationException)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            foreach (var stream in photoStreams)
+            {
+                await stream.DisposeAsync();
+            }
+
+            _addingAll = false;
+        }
+    }
+
+    private async Task AddRowCoreAsync(EditableRow row)
+    {
+        MemoryStream? photoStream = null;
+
+        try
+        {
+            UploadContactPhotoRequest? photo = null;
+
+            if (row.PhotoContent is not null)
+            {
+                photoStream = new MemoryStream(row.PhotoContent);
+                photo = new UploadContactPhotoRequest
+                {
+                    Content = photoStream,
+                    FileName = row.PhotoFileName!,
+                    ContentType = row.PhotoContentType!,
+                    Length = row.PhotoContent.Length
+                };
+            }
+
+            await ImportService.AddAsync(row.Validation, photo);
+        }
+        finally
+        {
+            if (photoStream is not null)
+            {
+                await photoStream.DisposeAsync();
+            }
+        }
+    }
+
+    private static string Value(ChangeEventArgs args) => args.Value?.ToString() ?? string.Empty;
+
+    private static string StatusLabel(ContactImportStatus status)
+        => status == ContactImportStatus.Valid ? "Listo" : "Revisar";
+
+    private static string StatusBadge(ContactImportStatus status)
+        => status == ContactImportStatus.Valid ? "text-bg-success" : "text-bg-warning";
+
+    private sealed class EditableRow
+    {
+        public EditableRow(ContactImportRawRow raw, ContactImportRow validation, int displayNumber)
+        {
+            RowNumber = raw.RowNumber;
+            DisplayNumber = displayNumber;
+            Names = raw.Names ?? string.Empty;
+            Surnames = raw.Surnames ?? string.Empty;
+            DocumentType = NormalizeDocumentType(validation, raw.DocumentType);
+            DocumentNumber = raw.DocumentNumber ?? string.Empty;
+            Phones = raw.Phones ?? string.Empty;
+            Emails = raw.Emails ?? string.Empty;
+            Type = NormalizeType(validation, raw.Type);
+            Validation = validation;
+        }
+
+        public int RowNumber { get; }
+
+        public int DisplayNumber { get; }
+
+        public string Names { get; set; }
+
+        public string Surnames { get; set; }
+
+        public string DocumentType { get; set; }
+
+        public string DocumentNumber { get; set; }
+
+        public string Phones { get; set; }
+
+        public string Emails { get; set; }
+
+        public string Type { get; set; }
+
+        public ContactImportRow Validation { get; set; }
+
+        public byte[]? PhotoContent { get; set; }
+
+        public string? PhotoFileName { get; set; }
+
+        public string? PhotoContentType { get; set; }
+
+        public string? PhotoPreviewUrl { get; set; }
+
+        public string? PhotoError { get; set; }
+
+        public string DisplayName
+        {
+            get
+            {
+                var name = string.Join(' ', new[] { Names, Surnames }
+                    .Where(part => !string.IsNullOrWhiteSpace(part))
+                    .Select(part => part.Trim()));
+
+                return name.Length == 0 ? "Sin nombre" : name;
+            }
+        }
+
+        public ContactImportRawRow ToRaw()
+        {
+            return new ContactImportRawRow(
+                RowNumber,
+                NullIfEmpty(Names),
+                NullIfEmpty(Surnames),
+                NullIfEmpty(DocumentType),
+                NullIfEmpty(DocumentNumber),
+                NullIfEmpty(Phones),
+                NullIfEmpty(Emails),
+                NullIfEmpty(Type));
+        }
+
+        private static string NormalizeDocumentType(ContactImportRow validation, string? raw)
+        {
+            return validation.DocumentType switch
+            {
+                HNCApp.Domain.Contacts.DocumentType.Dni => "DNI",
+                HNCApp.Domain.Contacts.DocumentType.ForeignerCard => "CE",
+                _ => raw ?? string.Empty
+            };
+        }
+
+        private static string NormalizeType(ContactImportRow validation, string? raw)
+        {
+            return validation.Type switch
+            {
+                ContactType.Client => "Cliente",
+                ContactType.Supplier => "Proveedor",
+                _ => raw ?? string.Empty
+            };
+        }
+
+        private static string? NullIfEmpty(string value)
+            => string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+}

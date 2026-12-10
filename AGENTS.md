@@ -16,6 +16,14 @@ pages were removed.
 - `test/HNCApp.Web.Tests` — bUnit component tests and Playwright E2E flows.
 - Dependency direction is one-way: Web → Infrastructure → Application → Domain. Never reference Web or Infrastructure from Domain/Application.
 
+## Layering rules
+
+- Important logic belongs in Application: use cases, authorization checks, validation that spans aggregates, phone normalization, import orchestration, password policy and authentication eligibility.
+- Infrastructure implements Application contracts: EF Core repositories, Identity stores, Cloudinary storage, CSV/XLSX readers and seed.
+- Web only adapts UI: components, form binding, display formatting, navigation, confirmations and inline preview state. Do not duplicate size/MIME/format rules there.
+- `ICurrentUser` is implemented in Web (`Security/CurrentUser.cs`) because it needs Blazor's `AuthenticationStateProvider`; treat it as a documented host adapter.
+- `SignInManager` stays in Web (static SSR login and cookie); Application exposes only eligibility rules such as `AuthenticationService.FindActiveByEmailAsync`.
+
 ## Product rules
 
 - Only the `Administrador` role can list, create and deactivate users.
@@ -33,6 +41,7 @@ pages were removed.
 - Contact photo upload: `ContactPhotoService` validates max 5 MB and JPEG/PNG/WebP, then `IContactPhotoStorage` uploads to Cloudinary (secure URL). Credentials come from `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret`.
 - Contacts keep audit data: `CreatedByUserId`/`CreatedByName`/`CreatedAt` at creation and `UpdatedByUserId`/`UpdatedByName`/`UpdatedAt` on every edit. Audit fields are set by Application, never by the form.
 - Contact persistence and UI are implemented; photos upload to Cloudinary.
+- Contact import: `/contacts/import` is available to Admin/Supervisor. It analyzes CSV/XLSX into complete/incomplete rows, checks existing and repeated documents, allows inline correction, and persists selected rows through `ContactService`. Photos are attached per row as files and uploaded when adding. Reader lives in Infrastructure (`CsvHelper` + `ClosedXML`); Google Sheets direct import is pending.
 
 ## Commands
 
