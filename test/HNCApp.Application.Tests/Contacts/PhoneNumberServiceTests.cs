@@ -1,6 +1,6 @@
-using HNCApp.Web.Services;
+using HNCApp.Application.Contacts;
 
-namespace HNCApp.Web.Tests;
+namespace HNCApp.Application.Tests.Contacts;
 
 public sealed class PhoneNumberServiceTests
 {

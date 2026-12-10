@@ -37,6 +37,44 @@ public sealed class ContactPhotoService(
             cancellationToken);
     }
 
+    public static bool TryValidatePhoto(
+        string? fileName,
+        string? contentType,
+        long length,
+        out string? error)
+    {
+        error = null;
+
+        if (length <= 0)
+        {
+            error = "La foto está vacía.";
+            return false;
+        }
+
+        if (length > MaxFileSizeBytes)
+        {
+            error = "La foto no puede superar los 5 MB.";
+            return false;
+        }
+
+        var extension = Path.GetExtension(fileName);
+
+        if (string.IsNullOrEmpty(extension)
+            || !AllowedTypes.TryGetValue(extension, out var expectedContentType))
+        {
+            error = "Usá una foto en formato JPG, PNG o WebP.";
+            return false;
+        }
+
+        if (!string.Equals(expectedContentType, contentType, StringComparison.OrdinalIgnoreCase))
+        {
+            error = "El archivo no parece ser una foto válida.";
+            return false;
+        }
+
+        return true;
+    }
+
     private static void Validate(UploadContactPhotoRequest request)
     {
         if (request.Content is null || !request.Content.CanRead)
@@ -44,27 +82,9 @@ public sealed class ContactPhotoService(
             throw new ValidationException("El archivo de la foto es obligatorio.");
         }
 
-        if (request.Length <= 0)
+        if (!TryValidatePhoto(request.FileName, request.ContentType, request.Length, out var error))
         {
-            throw new ValidationException("El archivo de la foto está vacío.");
-        }
-
-        if (request.Length > MaxFileSizeBytes)
-        {
-            throw new ValidationException("La foto no puede superar los 5 MB.");
-        }
-
-        var extension = Path.GetExtension(request.FileName);
-
-        if (string.IsNullOrEmpty(extension)
-            || !AllowedTypes.TryGetValue(extension, out var expectedContentType))
-        {
-            throw new ValidationException("La foto debe ser JPEG, PNG o WebP.");
-        }
-
-        if (!string.Equals(expectedContentType, request.ContentType, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ValidationException("El tipo de archivo no coincide con la extensión de la foto.");
+            throw new ValidationException(error!);
         }
     }
 }

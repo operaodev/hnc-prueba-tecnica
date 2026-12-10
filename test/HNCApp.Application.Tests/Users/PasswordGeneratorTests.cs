@@ -1,6 +1,6 @@
-using HNCApp.Web.Security;
+using HNCApp.Application.Users;
 
-namespace HNCApp.Web.Tests;
+namespace HNCApp.Application.Tests.Users;
 
 public sealed class PasswordGeneratorTests
 {

@@ -9,6 +9,8 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - Aplica las políticas de autorización antes de tocar infraestructura.
 - Valida datos de entrada y reglas que cruzan agregados.
 - Valida y delega la subida de fotos de contactos.
+- Normaliza teléfonos por país con `libphonenumber-csharp`.
+- Orquesta la importación: analiza, valida y persiste filas revisadas.
 - Traduce entre modelos de UI, dominio y contratos de persistencia.
 - Devuelve DTOs simples para Web.
 
@@ -16,9 +18,14 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 
 - `UserManagementService` coordina el alta, listado, desactivación y cambio de
   contraseña contra `IUserAccountStore`.
+- `AuthenticationService` resuelve la cuenta activa que puede iniciar sesión;
+  la cookie y `SignInManager` quedan en Web.
 - `ContactService` coordina el CRUD contra `IContactRepository`, aplica
   `ContactAccessPolicy` y registra la auditoría con el usuario actual.
 - `ContactPhotoService` valida el archivo contra `IContactPhotoStorage`.
+- `PhoneNumberService` mantiene el catálogo de países y normaliza a E.164.
+- `ContactImportService` lee, valida y agrega las filas importadas.
+- `PasswordPolicy` y `PasswordGenerator` comparten la política de Identity.
 - `ICurrentUser` entrega el actor autenticado; los servicios lo consultan antes
   de cada operación.
 - La unicidad de documento se verifica en Application antes de guardar,
@@ -34,6 +41,7 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - `CreateUserAsync`: crea un usuario con un rol válido. Solo administrador.
 - `DeactivateUserAsync`: desactiva un usuario. Solo administrador.
 - `ChangePasswordAsync`: cambia la contraseña propia o resetea la de otro usuario.
+- `FindActiveByEmailAsync`: resuelve la cuenta activa para el login.
 - Impide que un administrador se desactive a sí mismo.
 - Impide desactivar al último administrador activo.
 
@@ -47,6 +55,11 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
   clientes.
 - `UploadPhotoAsync`: valida y sube una foto; devuelve la URL para pasarla a
   `CreateContactAsync` o `UpdateContactAsync`.
+- `ImportContactsAsync`: lee un CSV o Excel mediante `IContactImportReader` y
+  devuelve una lista de filas validadas, marcando las incompletas con sus errores.
+- `PreviewFileAsync`: valida tamaño y extensión y devuelve la vista previa.
+- `AddAsync`: agrega una fila válida, subiendo su foto si tiene una.
+- `AddAllAsync`: agrega todas las filas válidas y reporta los errores por fila.
 
 ## Contratos
 
@@ -54,6 +67,7 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - `Abstractions/IUserAccountStore.cs`: persistencia de usuarios.
 - `Abstractions/IContactRepository.cs`: persistencia de contactos.
 - `Abstractions/IContactPhotoStorage.cs`: almacenamiento de fotos.
+- `Abstractions/IContactImportReader.cs`: lee filas crudas desde CSV/Excel.
 - `Abstractions/IContactRepository.ExistsByDocumentAsync`: unicidad de documento.
 - `Users/Models/*` y `Contacts/Models/*`: DTOs de entrada y salida.
 
@@ -85,6 +99,69 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 3. Delegar en `IContactPhotoStorage`.
 4. Devolver la URL segura; la persistencia del contacto la usa como `PhotoUrl`.
 
+## Importación de contactos
+
+`ContactImportService.ImportAsync(stream, format)` recibe:
+
+- `ContactImportFormat.Csv` o `ContactImportFormat.Excel`;
+- un `Stream` con el archivo;
+- un `IContactImportReader` que traduce el archivo a `ContactImportRawRow`.
+
+Devuelve `IReadOnlyList<ContactImportRow>` con:
+
+- `RowNumber`, nombres y apellidos;
+- `DocumentType`, `DocumentNumber`;
+- `Phones` y `Emails` normalizados;
+- `Type`;
+- `Status`: `Valid` o `Incomplete`;
+- `Errors`: lista de mensajes por fila.
+
+Para la edición en memoria, `PreviewAsync` devuelve `ContactImportPreviewRow`
+con la fila cruda y la validada, y `ValidateAsync` vuelve a validar una lista de
+filas editadas sin leer el archivo de nuevo.
+
+`PreviewFileAsync(stream, fileName, length)` valida el tamaño máximo (10 MB) y
+elige el formato por la extensión (`.csv` o `.xlsx`). `TryGetFormat` y
+`EnsureFileIsAllowed` exponen esas reglas para que la UI no las duplique.
+
+`ContactExistsAsync(DocumentType, documentNumber)` y
+`ContactExistsAsync(ContactDocument)` permiten al frontend verificar si un
+documento ya existe en la base antes de agregar una fila. `ValidateAsync` usa el
+mismo método al revalidar las filas editadas.
+
+`AddAsync(row, photo)` sube la foto con `ContactPhotoService` y crea el contacto
+con `ContactService`. `AddAllAsync(items)` recorre las filas válidas, agrega las
+que puede y devuelve `ContactImportAddResult` con los números de fila agregados
+y los errores por fila.
+
+La validación reutiliza `ContactDocument`, `PhoneNumber` y `EmailAddress` del
+dominio. Si una fila no cumple, queda `Incomplete` pero conserva los valores
+válidos que se pudieron normalizar.
+
+- El documento se verifica contra `IContactRepository` por tipo + número; si ya
+  existe en la base, la fila queda incompleta.
+- Los documentos repetidos dentro del mismo archivo también marcan la fila como
+  incompleta.
+- `TipoDocumento` y `Tipo` aceptan mayúsculas, minúsculas, con tilde o sin tilde
+  (`Carnet de Extranjería`, `Carnet de Extranjeria`, `DNI`, `ce`, `Cliente`,
+  `proveedor`, etc.).
+- Los nombres y apellidos se conservan tal como vienen (con o sin tilde).
+
+Columnas crudas esperadas:
+
+```text
+Nombres | Apellidos | TipoDocumento | NumeroDocumento | Telefonos | Correos | Tipo
+```
+
+- Varios teléfonos o correos se separan con `;`, `|` o `,`.
+- `TipoDocumento`: `DNI`, `CE` o `Carnet de Extranjería`.
+- `Tipo`: `Cliente` o `Proveedor`.
+- Las filas completamente vacías se omiten.
+
+El caso de uso analiza y valida, y también persiste cuando se lo pide: `AddAsync`
+y `AddAllAsync` crean los contactos con `ContactService`. La foto se adjunta por
+fila como archivo y se sube con `ContactPhotoService` al agregar.
+
 ## Reglas
 
 - Solo `Administrador` gestiona usuarios.
@@ -111,6 +188,13 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - No hay recuperación de contraseña por email ni reactivación de usuarios.
 - No hay permisos por recurso ni tokens de concurrencia optimista.
 - No hay reintentos ni idempotencia para la subida de fotos.
+- La importación soporta CSV y XLSX; la lectura directa de Google Sheets queda
+  pendiente.
+- La importación persiste con `ContactService`; no hay transacción que abarque
+  todas las filas.
+- La verificación de documento existente hace una consulta por fila; no hay
+  versión batch optimizada.
+- No hay paginación ni límite de filas en la importación.
 
 ## Tests
 
@@ -120,4 +204,5 @@ almacenamiento y usuario fake, sin base de datos.
 ## Dependencias
 
 Application referencia Domain y define contratos que Infrastructure implementa.
-No referencia Infrastructure ni Web.
+No referencia Infrastructure ni Web. Usa `libphonenumber-csharp` para normalizar
+teléfonos por país.
