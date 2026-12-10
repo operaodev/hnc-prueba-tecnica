@@ -11,4 +11,10 @@ public sealed record ContactDetails(
     IReadOnlyList<string> Phones,
     IReadOnlyList<string> Emails,
     string? PhotoUrl,
-    ContactType Type);
+    ContactType Type,
+    Guid? CreatedByUserId,
+    string? CreatedByName,
+    DateTimeOffset CreatedAt,
+    Guid? UpdatedByUserId,
+    string? UpdatedByName,
+    DateTimeOffset? UpdatedAt);

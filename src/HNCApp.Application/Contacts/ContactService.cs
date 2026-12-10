@@ -1,6 +1,7 @@
 using HNCApp.Application.Abstractions;
 using HNCApp.Application.Common.Exceptions;
 using HNCApp.Application.Contacts.Models;
+using HNCApp.Application.Users.Models;
 using HNCApp.Domain.Contacts;
 
 namespace HNCApp.Application.Contacts;
@@ -24,7 +25,11 @@ public sealed class ContactService(
             contact.Document.Type,
             contact.Document.Number,
             contact.PhotoUrl,
-            contact.Type)).ToList();
+            contact.Type,
+            contact.CreatedBy.UserName,
+            contact.CreatedBy.At,
+            contact.UpdatedBy?.UserName,
+            contact.UpdatedBy?.At)).ToList();
     }
 
     public async Task<ContactDetails?> GetContactByIdAsync(
@@ -56,7 +61,8 @@ public sealed class ContactService(
             request.Phones,
             request.Emails,
             request.PhotoUrl,
-            request.Type);
+            request.Type,
+            BuildAudit(actor));
 
         await contactRepository.AddAsync(contact, cancellationToken);
         return contact.Id;
@@ -82,7 +88,8 @@ public sealed class ContactService(
             document,
             request.Phones,
             request.Emails,
-            request.PhotoUrl);
+            request.PhotoUrl,
+            BuildAudit(actor));
 
         if (contact.Type != request.Type)
         {
@@ -116,6 +123,12 @@ public sealed class ContactService(
         }
     }
 
+    private static ContactAudit BuildAudit(CurrentUserInfo actor)
+    {
+        var name = string.IsNullOrWhiteSpace(actor.FullName) ? actor.Email : actor.FullName;
+        return new ContactAudit(actor.Id, name, DateTimeOffset.UtcNow);
+    }
+
     private static ContactDetails MapDetails(Contact contact)
     {
         return new ContactDetails(
@@ -127,6 +140,12 @@ public sealed class ContactService(
             contact.Phones.Select(phone => phone.Value).ToList(),
             contact.Emails.Select(email => email.Value).ToList(),
             contact.PhotoUrl,
-            contact.Type);
+            contact.Type,
+            contact.CreatedBy.UserId,
+            contact.CreatedBy.UserName,
+            contact.CreatedBy.At,
+            contact.UpdatedBy?.UserId,
+            contact.UpdatedBy?.UserName,
+            contact.UpdatedBy?.At);
     }
 }

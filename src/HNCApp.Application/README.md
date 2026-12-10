@@ -19,15 +19,18 @@ contratos de persistencia sin depender de EF Core, ASP.NET Core ni Identity.
 - Impide que un administrador se desactive a sí mismo.
 - Impide desactivar al último administrador activo.
 - `ListContactsAsync` / `GetContactByIdAsync`: consulta de contactos.
-- `CreateContactAsync`: crea un contacto validando documento, teléfonos y correos.
+- `CreateContactAsync`: crea un contacto validando documento; teléfonos y correos son opcionales.
 - `UpdateContactAsync`: edita contacto; los empleados solo pueden editar clientes.
 - `DeleteContactAsync`: elimina físicamente; los empleados solo pueden eliminar clientes.
+- `UploadPhotoAsync`: valida y sube una foto de contacto; devuelve la URL para
+  pasarla a `CreateContactAsync` o `UpdateContactAsync`.
 
 ## Contratos
 
 - `Abstractions/ICurrentUser.cs`: obtiene el actor autenticado.
 - `Abstractions/IUserAccountStore.cs`: persistencia de usuarios.
 - `Abstractions/IContactRepository.cs`: persistencia de contactos.
+- `Abstractions/IContactPhotoStorage.cs`: almacenamiento de fotos de contactos.
 - `Users/Models/*` y `Contacts/Models/*`: DTOs de entrada y salida.
 
 Application no conoce `UserManager`, `SignInManager` ni `HttpContext`. Esas
@@ -77,11 +80,21 @@ que las sesiones abiertas del usuario objetivo quedan invalidadas.
 ## Contactos
 
 - `ContactService` aplica `ContactAccessPolicy` antes de cada operación.
+- Teléfonos y correos son opcionales por separado, pero se exige al menos uno de
+  los dos; las entradas vacías se ignoran.
 - Unicidad de documento por tipo + número, excluyendo el contacto actual al editar.
 - Empleado: CRUD completo de clientes; proveedores solo lectura.
 - Solo `Administrador` y `Supervisor` pueden cambiar el tipo de contacto.
-- La persistencia se define con `IContactRepository`; la implementación EF/UI queda
-  para Infrastructure y Web.
+- La persistencia se implementa en `Infrastructure` y la UI en `Web`.
+- `ContactPhotoService` valida la foto antes de subirla:
+  - máximo 5 MB;
+  - JPEG, PNG o WebP;
+  - el tipo MIME debe coincidir con la extensión.
+- La URL devuelta por `IContactPhotoStorage` es la que se guarda en `PhotoUrl`.
+- No se elimina la foto anterior en el almacenamiento; se guarda solo la URL.
+- `CreateContactAsync` registra `CreatedBy` con el usuario actual y `CreatedAt`;
+  `UpdateContactAsync` registra `UpdatedBy` y `UpdatedAt`.
+- `ContactListItem` y `ContactDetails` exponen los nombres y fechas de auditoría.
 
 ## Roles
 
@@ -95,8 +108,8 @@ entidades de área sin un pedido explícito.
 
 ## Tests
 
-`test/HNCApp.Application.Tests` cubre los casos de uso de usuarios y contactos
-con fakes, sin base de datos.
+`test/HNCApp.Application.Tests` cubre los casos de uso de usuarios, contactos y
+subida de fotos con fakes, sin base de datos.
 
 ## Fuera de alcance
 

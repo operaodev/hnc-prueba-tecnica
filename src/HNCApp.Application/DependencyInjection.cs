@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<UserManagementService>();
         services.AddScoped<ContactService>();
+        services.AddScoped<ContactPhotoService>();
         return services;
     }
 }

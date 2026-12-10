@@ -9,4 +9,8 @@ public sealed record ContactListItem(
     DocumentType DocumentType,
     string DocumentNumber,
     string? PhotoUrl,
-    ContactType Type);
+    ContactType Type,
+    string? CreatedByName,
+    DateTimeOffset CreatedAt,
+    string? UpdatedByName,
+    DateTimeOffset? UpdatedAt);

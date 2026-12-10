@@ -189,6 +189,73 @@ public sealed class ContactServiceTests
             () => service.CreateContactAsync(CreateRequest("123", ContactType.Client)));
     }
 
+    [Fact]
+    public async Task Create_records_actor_as_creator()
+    {
+        var repository = new FakeContactRepository();
+        var service = CreateService(UserRoles.Employee, repository);
+
+        var id = await service.CreateContactAsync(CreateRequest("12345678", ContactType.Client));
+
+        var contact = Assert.Single(repository.Contacts);
+        Assert.Equal(id, contact.Id);
+        Assert.Equal(ActorId, contact.CreatedBy.UserId);
+        Assert.Equal("Actor", contact.CreatedBy.UserName);
+        Assert.Null(contact.UpdatedBy);
+    }
+
+    [Fact]
+    public async Task Update_records_actor_as_last_editor()
+    {
+        var repository = new FakeContactRepository();
+        var contact = NewContact("12345678", ContactType.Client);
+        repository.Contacts.Add(contact);
+        var service = CreateService(UserRoles.Employee, repository);
+
+        await service.UpdateContactAsync(contact.Id, UpdateRequest("12345678", ContactType.Client));
+
+        Assert.Equal(ActorId, contact.UpdatedBy!.UserId);
+        Assert.Equal("Actor", contact.UpdatedBy.UserName);
+        Assert.NotEqual(default, contact.UpdatedBy.At);
+        Assert.Null(contact.CreatedBy.UserId);
+    }
+
+    [Fact]
+    public async Task List_and_details_include_audit_information()
+    {
+        var repository = new FakeContactRepository();
+        var service = CreateService(UserRoles.Administrator, repository);
+        var id = await service.CreateContactAsync(CreateRequest("12345678", ContactType.Client));
+
+        var listItem = Assert.Single(await service.ListContactsAsync());
+        var details = await service.GetContactByIdAsync(id);
+
+        Assert.Equal("Actor", listItem.CreatedByName);
+        Assert.NotEqual(default, listItem.CreatedAt);
+        Assert.Null(listItem.UpdatedAt);
+
+        Assert.NotNull(details);
+        Assert.Equal(ActorId, details.CreatedByUserId);
+        Assert.Equal("Actor", details.CreatedByName);
+        Assert.NotEqual(default, details.CreatedAt);
+        Assert.Null(details.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Rejects_contact_without_phones_and_emails()
+    {
+        var repository = new FakeContactRepository();
+        var service = CreateService(UserRoles.Employee, repository);
+        var request = CreateRequest("12345678", ContactType.Client);
+        request.Phones = [];
+        request.Emails = [];
+
+        await Assert.ThrowsAsync<ContactValidationException>(
+            () => service.CreateContactAsync(request));
+
+        Assert.Empty(repository.Contacts);
+    }
+
     private static ContactService CreateService(string role, FakeContactRepository repository)
     {
         var currentUser = new CurrentUserInfo(ActorId, "Actor", "actor@example.com", [role]);
