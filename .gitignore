@@ -486,3 +486,7 @@ App_Data/
 *.db
 *.db-shm
 *.db-wal
+
+# Archify: skill local del harness y artefactos de generación
+.agents/skills/archify/
+.archify/
