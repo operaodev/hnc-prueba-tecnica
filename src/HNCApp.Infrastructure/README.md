@@ -1,6 +1,7 @@
 # HNCApp.Infrastructure
 
-Persistencia e integración con ASP.NET Core Identity.
+Persistence e integración con ASP.NET Core Identity. Implementa la persistencia de
+usuarios y de contactos de negocio.
 
 ## Tecnología
 
@@ -15,9 +16,13 @@ Persistencia e integración con ASP.NET Core Identity.
   estado y fechas.
 - `Persistence/AppDbContext.cs`: `IdentityDbContext` sin entidades de área.
 - `Persistence/Repositories/UserAccountStore.cs`: implementa `IUserAccountStore`.
+- `Persistence/Entities/ContactRecord.cs`: tabla `Contacts` con sus hijos.
+- `Persistence/Repositories/ContactRepository.cs`: implementa `IContactRepository`.
+- `Storage/CloudinaryOptions.cs`: credenciales y carpeta de Cloudinary.
+- `Storage/CloudinaryContactPhotoStorage.cs`: implementa `IContactPhotoStorage`.
 - `Persistence/Seed/DbSeeder.cs`: migra la base y crea roles/usuarios de desarrollo.
 - `Persistence/AppDbContextFactory.cs`: contexto para `dotnet ef`.
-- `DependencyInjection.cs`: registra el contexto, el store y el seeder.
+- `DependencyInjection.cs`: registra el contexto, los repositorios y el seeder.
 
 ## Responsabilidad
 
@@ -40,6 +45,35 @@ Application no referencia `UserManager`, `RoleManager` ni EF Core.
   operación.
 - El seed es idempotente y no reactiva usuarios desactivados.
 - No existe tabla, columna ni relación de área.
+- Contactos:
+  - `Contacts` guarda los datos escalares; teléfonos y correos viven en
+    `ContactPhones` y `ContactEmails` con clave compuesta `(ContactId, Value)`.
+  - Índice único `(DocumentType, DocumentNumber)` a nivel de base de datos.
+  - Borrado en cascada de teléfonos y correos al eliminar el contacto.
+  - `ContactRepository` mapea entre las entidades EF y el agregado `Contact`,
+    revalidando las invariantes al reconstruirlo.
+  - Auditoría: `CreatedByUserId`, `CreatedByName` y `CreatedAt` no cambian; cada
+    edición actualiza `UpdatedByUserId`, `UpdatedByName` y `UpdatedAt`.
+
+## Fotos de contactos (Cloudinary)
+
+- La subida usa el paquete `CloudinaryDotNet`.
+- Configuración por variables de entorno:
+
+```text
+Cloudinary__CloudName=<cloud-name>
+Cloudinary__ApiKey=<api-key>
+Cloudinary__ApiSecret=<api-secret>
+Cloudinary__Folder=hncapp/contacts
+```
+
+- La carpeta por defecto es `hncapp/contacts`.
+- Cada foto recibe un `PublicId` aleatorio.
+- Se aplica una transformación `800x800 / crop limit / quality auto`.
+- Se devuelve siempre la URL segura (`https`).
+- Si faltan credenciales, la app arranca igual; la subida falla con un error de
+  configuración.
+- La validación de tamaño/tipo vive en Application; Infrastructure solo sube.
 
 ## Base de datos
 
@@ -58,7 +92,7 @@ docker compose up -d --wait
 ## Migraciones
 
 ```powershell
-dotnet ef migrations add InitialCreate `
+dotnet ef migrations add AddContacts `
   -p src/HNCApp.Infrastructure -s src/HNCApp.Web `
   -o Persistence/Migrations
 dotnet ef database update -p src/HNCApp.Infrastructure -s src/HNCApp.Web
@@ -105,8 +139,9 @@ docker compose up -d --wait
 
 ## Tests
 
-`test/HNCApp.Infrastructure.Tests` prueba `UserAccountStore` con Identity y EF
-Core InMemory:
+`test/HNCApp.Infrastructure.Tests` prueba la persistencia con EF Core InMemory:
+
+`UserAccountStore`:
 
 - creación de usuarios y asignación de rol;
 - emails duplicados y roles inválidos;
@@ -114,3 +149,25 @@ Core InMemory:
 - cambio y reset de contraseña;
 - desactivación y rotación del security stamp;
 - conteo de administradores activos.
+
+`ContactRepository`:
+
+- alta con teléfonos, correos y foto opcional;
+- lectura por id y listado;
+- detección de documento duplicado con exclusión del contacto actual;
+- actualización de datos y reemplazo de teléfonos/correos;
+- borrado y borrado idempotente.
+
+`ContactService` contra el repositorio:
+
+- administrador crea y lista clientes/proveedores;
+- documento duplicado rechazado sobre datos persistidos;
+- empleado edita y elimina clientes;
+- empleado no puede editar proveedores.
+
+`CloudinaryContactPhotoStorage`:
+
+- error de configuración cuando faltan credenciales;
+- parámetros enviados a Cloudinary: archivo, carpeta, public id y transformación;
+- carpeta por defecto;
+- error de Cloudinary y ausencia de URL segura.
