@@ -30,6 +30,7 @@ pages were removed.
 ## Commands
 
 ```powershell
+Copy-Item .env.example .env
 docker compose up -d --build --wait
 docker compose up -d postgres
 dotnet build HNCApp.slnx
@@ -37,6 +38,7 @@ dotnet test HNCApp.slnx
 dotnet watch run --project src/HNCApp.Web
 ```
 
+- Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` before using Compose.
 - Full stack in Docker: `docker compose up -d --build --wait` (web on `localhost:5121`).
 - Local dev: start only `postgres`, then use `dotnet watch run`.
 - Use `dotnet watch run` for hot reload; `dotnet run` does not enable it.

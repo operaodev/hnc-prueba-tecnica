@@ -28,6 +28,15 @@ Solo el rol Administrador puede listar, crear y desactivar usuarios.
 
 ### Opción A: todo en Docker
 
+Crear el archivo de entorno local a partir del ejemplo y ajustar la contraseña:
+
+```powershell
+Copy-Item .env.example .env
+# editar .env, como mínimo POSTGRES_PASSWORD
+```
+
+`.env` está ignorado por Git; no commitear credenciales reales.
+
 ```powershell
 docker compose up -d --build --wait
 ```
@@ -37,6 +46,8 @@ Abrir `http://localhost:5121`.
 ### Opción B: desarrollo local con hot reload
 
 ```powershell
+Copy-Item .env.example .env
+# editar .env
 docker compose up -d postgres
 dotnet build HNCApp.slnx
 dotnet test HNCApp.slnx

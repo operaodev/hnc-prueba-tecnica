@@ -3,15 +3,17 @@ services:
     image: postgres:17-alpine
     container_name: hncapp-postgres
     environment:
-      POSTGRES_DB: hncapp
-      POSTGRES_USER: hncapp
-      POSTGRES_PASSWORD: hncapp_dev
+      POSTGRES_DB: ${POSTGRES_DB:-hncapp}
+      POSTGRES_USER: ${POSTGRES_USER:-hncapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - hncapp_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hncapp -d hncapp"]
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-hncapp} -d ${POSTGRES_DB:-hncapp}
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,12 +27,12 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__Default: Host=postgres;Port=5432;Database=hncapp;Username=hncapp;Password=hncapp_dev
-      Seed__Enabled: "true"
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-hncapp};Username=${POSTGRES_USER:-hncapp};Password=${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
+      Seed__Enabled: ${SEED_ENABLED:-true}
     ports:
-      - "5121:8080"
+      - "${WEB_PORT:-5121}:8080"
     volumes:
       - hncapp_keys:/app/App_Data/keys
 

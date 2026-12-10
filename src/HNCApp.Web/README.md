@@ -76,15 +76,20 @@ confirmación.
 Todo el stack con Docker:
 
 ```powershell
+Copy-Item .env.example .env
+# editar .env y definir POSTGRES_PASSWORD
 docker compose up -d --build --wait
 ```
 
 Para desarrollo local con hot reload:
 
 ```powershell
+Copy-Item .env.example .env
 docker compose up -d postgres
 dotnet watch run --project src/HNCApp.Web
 ```
+
+`.env` está ignorado por Git. No commitear credenciales reales.
 
 URLs de `launchSettings.json`:
 
