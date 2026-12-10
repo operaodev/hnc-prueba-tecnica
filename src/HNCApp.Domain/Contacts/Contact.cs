@@ -10,7 +10,9 @@ public sealed class Contact
         IReadOnlyList<PhoneNumber> phones,
         IReadOnlyList<EmailAddress> emails,
         string? photoUrl,
-        ContactType type)
+        ContactType type,
+        ContactAudit createdBy,
+        ContactAudit? updatedBy)
     {
         Id = id;
         Names = names;
@@ -20,6 +22,8 @@ public sealed class Contact
         Emails = emails;
         PhotoUrl = photoUrl;
         Type = type;
+        CreatedBy = createdBy;
+        UpdatedBy = updatedBy;
     }
 
     public Guid Id { get; }
@@ -38,6 +42,10 @@ public sealed class Contact
 
     public ContactType Type { get; private set; }
 
+    public ContactAudit CreatedBy { get; }
+
+    public ContactAudit? UpdatedBy { get; private set; }
+
     public static Contact Create(
         Guid id,
         string? names,
@@ -46,7 +54,64 @@ public sealed class Contact
         IEnumerable<string>? phones,
         IEnumerable<string>? emails,
         string? photoUrl,
-        ContactType type)
+        ContactType type,
+        ContactAudit? createdBy = null,
+        ContactAudit? updatedBy = null)
+    {
+        return Build(
+            id,
+            names,
+            surnames,
+            document,
+            phones,
+            emails,
+            photoUrl,
+            type,
+            createdBy,
+            updatedBy,
+            enforceContactChannel: true);
+    }
+
+    // Reconstruye un contacto ya persistido. No aplica la regla de "teléfono o
+    // correo" para no romper datos creados antes de esa regla.
+    public static Contact Rehydrate(
+        Guid id,
+        string? names,
+        string? surnames,
+        ContactDocument? document,
+        IEnumerable<string>? phones,
+        IEnumerable<string>? emails,
+        string? photoUrl,
+        ContactType type,
+        ContactAudit? createdBy = null,
+        ContactAudit? updatedBy = null)
+    {
+        return Build(
+            id,
+            names,
+            surnames,
+            document,
+            phones,
+            emails,
+            photoUrl,
+            type,
+            createdBy,
+            updatedBy,
+            enforceContactChannel: false);
+    }
+
+    private static Contact Build(
+        Guid id,
+        string? names,
+        string? surnames,
+        ContactDocument? document,
+        IEnumerable<string>? phones,
+        IEnumerable<string>? emails,
+        string? photoUrl,
+        ContactType type,
+        ContactAudit? createdBy,
+        ContactAudit? updatedBy,
+        bool enforceContactChannel)
     {
         if (id == Guid.Empty)
         {
@@ -55,15 +120,25 @@ public sealed class Contact
 
         EnsureType(type);
 
+        var normalizedPhones = NormalizePhones(phones);
+        var normalizedEmails = NormalizeEmails(emails);
+
+        if (enforceContactChannel)
+        {
+            EnsureAtLeastOneChannel(normalizedPhones, normalizedEmails);
+        }
+
         return new Contact(
             id,
             NormalizeName(names, "nombres"),
             NormalizeName(surnames, "apellidos"),
             document ?? throw new ContactValidationException("El documento es obligatorio."),
-            NormalizePhones(phones),
-            NormalizeEmails(emails),
+            normalizedPhones,
+            normalizedEmails,
             NormalizePhotoUrl(photoUrl),
-            type);
+            type,
+            NormalizeAudit(createdBy ?? ContactAudit.System()),
+            updatedBy is null ? null : NormalizeAudit(updatedBy));
     }
 
     public void Update(
@@ -72,14 +147,26 @@ public sealed class Contact
         ContactDocument? document,
         IEnumerable<string>? phones,
         IEnumerable<string>? emails,
-        string? photoUrl)
+        string? photoUrl,
+        ContactAudit? updatedBy = null)
     {
-        Names = NormalizeName(names, "nombres");
-        Surnames = NormalizeName(surnames, "apellidos");
-        Document = document ?? throw new ContactValidationException("El documento es obligatorio.");
-        Phones = NormalizePhones(phones);
-        Emails = NormalizeEmails(emails);
-        PhotoUrl = NormalizePhotoUrl(photoUrl);
+        var normalizedNames = NormalizeName(names, "nombres");
+        var normalizedSurnames = NormalizeName(surnames, "apellidos");
+        var normalizedDocument = document
+            ?? throw new ContactValidationException("El documento es obligatorio.");
+        var normalizedPhones = NormalizePhones(phones);
+        var normalizedEmails = NormalizeEmails(emails);
+        EnsureAtLeastOneChannel(normalizedPhones, normalizedEmails);
+        var normalizedPhotoUrl = NormalizePhotoUrl(photoUrl);
+        var normalizedAudit = NormalizeAudit(updatedBy ?? ContactAudit.System());
+
+        Names = normalizedNames;
+        Surnames = normalizedSurnames;
+        Document = normalizedDocument;
+        Phones = normalizedPhones;
+        Emails = normalizedEmails;
+        PhotoUrl = normalizedPhotoUrl;
+        UpdatedBy = normalizedAudit;
     }
 
     public void ChangeType(ContactType type)
@@ -104,13 +191,9 @@ public sealed class Contact
     private static IReadOnlyList<PhoneNumber> NormalizePhones(IEnumerable<string>? phones)
     {
         var normalized = (phones ?? [])
+            .Where(phone => !string.IsNullOrWhiteSpace(phone))
             .Select(PhoneNumber.Create)
             .ToList();
-
-        if (normalized.Count == 0)
-        {
-            throw new ContactValidationException("El contacto debe tener al menos un teléfono.");
-        }
 
         if (normalized.Select(phone => phone.Value).Distinct(StringComparer.Ordinal).Count() != normalized.Count)
         {
@@ -123,13 +206,9 @@ public sealed class Contact
     private static IReadOnlyList<EmailAddress> NormalizeEmails(IEnumerable<string>? emails)
     {
         var normalized = (emails ?? [])
+            .Where(email => !string.IsNullOrWhiteSpace(email))
             .Select(EmailAddress.Create)
             .ToList();
-
-        if (normalized.Count == 0)
-        {
-            throw new ContactValidationException("El contacto debe tener al menos un correo.");
-        }
 
         if (normalized.Select(email => email.Value).Distinct(StringComparer.Ordinal).Count() != normalized.Count)
         {
@@ -156,6 +235,30 @@ public sealed class Contact
         }
 
         return normalized;
+    }
+
+    private static void EnsureAtLeastOneChannel(
+        IReadOnlyList<PhoneNumber> phones,
+        IReadOnlyList<EmailAddress> emails)
+    {
+        if (phones.Count == 0 && emails.Count == 0)
+        {
+            throw new ContactValidationException(
+                "El contacto debe tener al menos un teléfono o un correo.");
+        }
+    }
+
+    private static ContactAudit NormalizeAudit(ContactAudit audit)
+    {
+        var userName = string.IsNullOrWhiteSpace(audit.UserName) ? null : audit.UserName.Trim();
+
+        if (userName is { Length: > 150 })
+        {
+            throw new ContactValidationException(
+                "El nombre del usuario de auditoría no puede superar los 150 caracteres.");
+        }
+
+        return audit with { UserName = userName };
     }
 
     private static void EnsureType(ContactType type)

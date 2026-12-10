@@ -66,13 +66,19 @@ La regla de autorización se aplica en `UserManagementService` y se prueba en
   - DNI: exactamente 8 dígitos.
   - Carnet de Extranjería: 9 a 12 caracteres alfanuméricos, normalizado a mayúsculas.
   - Unicidad por tipo + número, validada en Application.
-- Al menos un teléfono y un correo por contacto.
+- Teléfonos y correos son opcionales por separado, pero el contacto debe tener
+  al menos uno de los dos. Las filas vacías se ignoran.
+- La regla se aplica al crear y editar. Al reconstruir contactos ya guardados se
+  permite que no tengan ninguno, para no romper datos anteriores a la regla.
 - Teléfonos E.164:
   - Perú: `+51` + 9 dígitos.
   - Otros países: código de 1-3 dígitos + número de 6-14 dígitos, máximo 15 en total.
 - Correos validados, normalizados a minúsculas y sin duplicados dentro del contacto.
 - Foto opcional, representada como URL `http/https`.
 - El borrado de contactos es físico.
+- Auditoría: `CreatedBy` (usuario y nombre al momento del alta) y `CreatedAt`;
+  cada edición actualiza `UpdatedBy` y `UpdatedAt`. Los datos de auditoría los
+  asigna Application, no el formulario.
 
 ## Decisiones de diseño
 
@@ -84,8 +90,7 @@ La regla de autorización se aplica en `UserManagementService` y se prueba en
   infraestructura.
 - Se prioriza un diseño simple y mantenible antes que una arquitectura preparada para escenarios
   que la empresa no tiene.
-- La persistencia y la UI de contactos se implementarán en Infrastructure y Web; por ahora
-  Domain y Application definen las reglas y contratos.
+- La persistencia de contactos vive en Infrastructure y la UI en Web.
 
 ## Fuera de alcance por ahora
 
