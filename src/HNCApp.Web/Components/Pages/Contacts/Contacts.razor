@@ -17,10 +17,6 @@
     </div>
     <div class="d-flex align-items-center gap-2">
         <span class="badge text-bg-light">@_contacts.Count contactos</span>
-        @if (_canImport)
-        {
-            <a class="btn btn-outline-primary" href="contacts/import">Importar contactos</a>
-        }
         @if (_canCreate)
         {
             <a class="btn btn-primary" href="contacts/new">Nuevo contacto</a>
@@ -30,6 +26,16 @@
 
 <AlertMessage Message="@_error" />
 <AlertMessage Type="success" Message="@_success" />
+
+@if (_canImport)
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <p class="text-muted mb-0">
+            ¿Ya tenés tu lista? Importala desde Excel o CSV y revisala antes de guardar.
+        </p>
+        <a class="btn btn-outline-primary" href="contacts/import">Importar contactos</a>
+    </div>
+}
 
 @if (_loading)
 {
