@@ -29,6 +29,7 @@ real se deben cambiar.
 | Persistencia | PostgreSQL 17 + EF Core 10 (`Npgsql.EntityFrameworkCore.PostgreSQL`) |
 | Fotos | Cloudinary (`CloudinaryDotNet`) |
 | Teléfonos | `libphonenumber-csharp` + `System.Globalization` |
+| Planillas | `CsvHelper` (CSV) + `ClosedXML` (XLSX) |
 | Tests | xUnit, bUnit y Playwright |
 | Entorno local | Docker Compose |
 
@@ -45,6 +46,7 @@ real se deben cambiar.
 - Foto opcional con preview y subida a Cloudinary al guardar.
 - Auditoría del creador y del último editor, con fechas.
 - Detalle de contacto de solo lectura y enlace directo a WhatsApp.
+- Análisis de planillas CSV/XLSX con corrección en filas y alta individual o masiva.
 - Sesiones invalidadas al desactivar un usuario o cambiar su contraseña.
 
 ## Módulos
@@ -76,6 +78,21 @@ real se deben cambiar.
 - Se registra quién creó el contacto y cuándo.
 - Cada edición registra quién fue el último editor y cuándo.
 - El formulario nunca envía estos campos: los asigna Application.
+
+### Importación de contactos
+
+- Botón “Importar contactos” para Administrador y Supervisor.
+- Analiza archivos `.csv` y `.xlsx` de hasta 10 MB.
+- Muestra una tabla con las filas completas e incompletas y sus errores.
+- Cada fila se puede corregir en memoria y su estado se actualiza al cambiar un
+  campo; no se guarda en la base.
+- Verifica el documento único contra los contactos existentes y los documentos
+  repetidos dentro del archivo.
+- **Agregar** guarda un contacto y lo quita de la lista; **Agregar todos** guarda
+  los completos y deja los incompletos.
+- La foto se adjunta por fila como archivo, no por URL.
+- Las filas de datos se numeran desde 1.
+- Planillas de prueba: [`docs/import-samples`](docs/import-samples/README.md).
 
 ## Arquitectura
 
@@ -310,4 +327,5 @@ docker compose up -d --wait
 - [Application](src/HNCApp.Application/README.md)
 - [Infrastructure](src/HNCApp.Infrastructure/README.md)
 - [Web](src/HNCApp.Web/README.md)
+- [Planillas de importación](docs/import-samples/README.md)
 - [AGENTS.md](AGENTS.md): convenciones para agentes y mantenimiento.
