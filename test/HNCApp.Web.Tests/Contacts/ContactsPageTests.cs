@@ -76,6 +76,7 @@ public sealed class ContactsPageTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Todavía no hay contactos", cut.Markup));
         Assert.Empty(cut.FindAll("tbody tr"));
+        Assert.NotNull(cut.Find("a[href='contacts/import']"));
     }
 
     [Fact]
